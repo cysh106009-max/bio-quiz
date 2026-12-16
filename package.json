@@ -3,7 +3,7 @@
   "productName": "生奧練習室",
   "version": "1.0.0",
   "description": "2026 生物奧林匹亞複賽 A 卷 50 題互動題庫（含錯題練習、細胞夥伴、離線使用）",
-  "main": "electron/main.js",
+  "main": "main.js",
   "author": "Bio Quiz <bio-quiz@example.com>",
   "license": "UNLICENSED",
   "private": true,
@@ -22,33 +22,61 @@
   "build": {
     "appId": "io.github.bioquiz.app",
     "productName": "生奧練習室",
-    "directories": { "output": "dist", "buildResources": "build" },
+    "directories": {
+      "output": "dist"
+    },
     "files": [
       "index.html",
-      "css/**/*",
-      "js/**/*",
-      "icons/**/*",
-      "electron/**/*",
+      "style.css",
+      "app.js",
+      "bank.js",
+      "units.js",
+      "main.js",
+      "icon-192.png",
+      "icon-512.png",
+      "favicon-32.png",
       "package.json"
     ],
     "win": {
-      "icon": "build/icon.png",
+      "icon": "icon.png",
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
     "mac": {
-      "icon": "build/icon.png",
+      "icon": "icon.png",
       "category": "public.app-category.education",
       "identity": null,
-      "target": [{ "target": "dmg", "arch": ["universal"] }]
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ]
     },
     "linux": {
-      "icon": "build/icon.png",
+      "icon": "icon.png",
       "category": "Education",
-      "target": ["AppImage"]
+      "target": [
+        "AppImage"
+      ]
     },
     "artifactName": "bio-quiz-${version}-${os}-${arch}.${ext}"
   }

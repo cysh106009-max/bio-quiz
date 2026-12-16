@@ -15,7 +15,7 @@ function createWindow() {
     minHeight: 560,
     title: '生奧練習室',
     backgroundColor: '#f5f7fb',
-    icon: path.join(__dirname, '..', 'icons', 'icon-512.png'),
+    icon: path.join(__dirname, 'icon-512.png'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -24,7 +24,7 @@ function createWindow() {
   });
 
   Menu.setApplicationMenu(null);
-  win.loadFile(path.join(__dirname, '..', 'index.html'));
+  win.loadFile(path.join(__dirname, 'index.html'));
 
   // 外部連結一律用系統瀏覽器開啟
   win.webContents.setWindowOpenHandler(({ url }) => {

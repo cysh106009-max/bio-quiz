@@ -1,8 +1,8 @@
 // 離線快取：更新題庫或程式時，請把 CACHE 版本號 +1
 const CACHE = 'bio-quiz-v4';
 const ASSETS = [
-  './', 'index.html', 'css/style.css', 'js/bank.js', 'js/app.js',
-  'manifest.webmanifest', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'js/units.js'
+  './', 'index.html', 'style.css', 'bank.js', 'units.js', 'app.js',
+  'manifest.webmanifest', 'favicon-32.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'
 ];
 
 self.addEventListener('install', e => {
