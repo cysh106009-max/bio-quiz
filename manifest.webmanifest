@@ -1,0 +1,17 @@
+{
+  "name": "生奧練習室｜2026 複賽 A 卷",
+  "short_name": "生奧練習室",
+  "description": "2026 生物奧林匹亞複賽 A 卷 50 題互動題庫，含錯題練習與細胞夥伴。",
+  "lang": "zh-Hant",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#3b2616",
+  "theme_color": "#5a3a22",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

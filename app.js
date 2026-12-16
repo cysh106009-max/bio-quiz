@@ -1,0 +1,268 @@
+'use strict';
+const STORE_KEY = 'bio_quiz_2026_A_complete_v1';
+const LETTERS = ['A','B','C','D','E','F','G','H'];
+const clone = x => JSON.parse(JSON.stringify(x));
+let questions = clone(BANK.questions);
+let passages = clone(BANK.passages);
+let progress = {selected:{},answers:{},customQuestions:[],customPassages:[],streak:0};
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+  if (saved && typeof saved === 'object') {
+    progress = {...progress,...saved};
+    if (Array.isArray(progress.customPassages)) passages = passages.concat(progress.customPassages);
+    if (Array.isArray(progress.customQuestions)) questions = questions.concat(progress.customQuestions);
+  }
+} catch (e) { /* private browsing or malformed prior state: continue with embedded question bank */ }
+let current=Math.max(0,Math.min(Number(progress.currentQuestion)||0,questions.length-1));let retakeQuestionId=null;if(!Array.isArray(progress.buddies)||!progress.buddies.length)progress.buddies=[{id:'buddy-1',name:'小藻',kind:'變形蟲',branch:'真核細胞路線',stage:0,motile:true}];if(!progress.activeBuddyId||!progress.buddies.some(b=>b.id===progress.activeBuddyId))progress.activeBuddyId=progress.buddies[0].id;if(!progress.buddyPosition||!Number.isFinite(progress.buddyPosition.x)||!Number.isFinite(progress.buddyPosition.y))progress.buddyPosition={x:innerWidth-62,y:innerHeight-72};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const idOf = q => String(q._id || ('q-' + q.number));
+const lettersOf = q => Object.keys(q.options || {}).sort();
+const getOptions = q => q.options || {};
+const scoreOf = q => {
+  const a = progress.answers[idOf(q)];
+  return a && Number.isFinite(a.score) ? a.score : 0;
+};
+const maxTotal = () => questions.length * 2;
+function save(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(progress)); }catch(e){ toast('瀏覽器儲存空間不足；本次進度可能無法保存。'); } }
+function toast(text){ const el=document.getElementById('toast'); el.textContent=text; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.add('hidden'),4500); }
+function keySets(q){ const arr=[q.answer,...(Array.isArray(q.alternative_answers)?q.alternative_answers:[])]; return arr.filter(Array.isArray).map(x=>new Set(x.map(String))); }
+function isMulti(q){ return keySets(q).some(s=>s.size>1); }
+function selectedSet(q){ return new Set((progress.selected[idOf(q)]||[]).map(String)); }
+function evaluate(q, selected){
+  const keys=keySets(q); if(!keys.length) return 0;
+  if(!isMulti(q)) return keys.some(k=>k.size===selected.size && [...k].every(x=>selected.has(x))) ? 2 : 0;
+  const diffs=keys.map(k=>{let n=0;for(const x of k)if(!selected.has(x))n++;for(const x of selected)if(!k.has(x))n++;return n;});
+  if(diffs.includes(0)) return 2;
+  const d=Math.min(...diffs); return d===1?1.2:d===2?0.4:0;
+}
+function keysText(q){return keySets(q).map(s=>[...s].sort().join('、')).join('；或 ');}
+function escapedTableCell(value){return esc(value).replace(/\n/g,'<br>');}
+function makeDataTable(title, columns, rows){
+  return `<div class="table-wrap"><table class="data-table"><caption>${esc(title||'資料表')}</caption><thead><tr>${columns.map(c=>`<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${escapedTableCell(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function survivalFigure(){
+  const data=[['Col-0',100,0],['cpk15-1',0,0],['CPK15COM-1',93.75,10.83],['CPK15COM-2',100,0]];
+  const x0=150,x1=560,scale=(x1-x0)/110,top=36,rowH=40;
+  const bars=data.map((d,i)=>{const y=top+i*rowH+8,w=d[1]*scale,ex=d[2]*scale;const error=d[2]>0?`<line x1="${x0+w-ex}" y1="${y+8}" x2="${x0+w+ex}" y2="${y+8}" stroke="#24364c" stroke-width="2"/><line x1="${x0+w-ex}" y1="${y+3}" x2="${x0+w-ex}" y2="${y+13}" stroke="#24364c"/><line x1="${x0+w+ex}" y1="${y+3}" x2="${x0+w+ex}" y2="${y+13}" stroke="#24364c"/>`:'';return `<text x="0" y="${y+12}" font-size="12" fill="#27364a">${esc(d[0])}</text><rect x="${x0}" y="${y}" width="${Math.max(w,1)}" height="16" rx="5" fill="#5b8dde"/>${error}<text x="${Math.min(x0+w+ex+7,620)}" y="${y+13}" font-size="11" fill="#44546b">${d[1]} ± ${d[2].toFixed(2)}%</text>`}).join('');
+  const ticks=[0,20,40,60,80,100].map(v=>{const x=x0+v*scale;return `<line x1="${x}" y1="25" x2="${x}" y2="198" stroke="#e5eaf1"/><text x="${x}" y="216" text-anchor="middle" font-size="10" fill="#68758a">${v}</text>`}).join('');
+  return `<div class="figure-box"><div class="figure-title">圖丁｜乾旱試驗恢復期存活率（原文提供數值）</div><svg viewBox="0 0 660 232" role="img" aria-label="四種阿拉伯芥基因型的乾旱恢復存活率長條圖" style="width:100%;height:auto">${ticks}${bars}<text x="350" y="230" text-anchor="middle" font-size="11" fill="#68758a">存活率（%）</text></svg><div class="figure-caption">誤差線依 JSON 中的 ± 數值表示；0±0 與 100±0 無可見誤差線。</div></div>`;
+}
+function passageVisuals(id,p){
+  if(id==='P13-14'){
+    const timeline=`<div class="figure-box"><div class="figure-title">圖一｜嫁接組織癒合時間示意</div><div class="schematic-note">依文字描述繪製的階段示意，非原圖影像，且不代表定量比例。</div><div class="timeline"><div class="thead">處理</div><div class="thead">6 d</div><div class="thead">7 d</div><div class="thead">8 d</div><div class="thead">9 d</div><div class="rowhead">CK 對照</div><div>採樣</div><div>分離層開始消失</div><div>持續癒合</div><div>約一半分離層消失；尚未形成維管束橋</div><div class="rowhead">T 實驗</div><div>採樣</div><div>較多分離層次消失</div><div>約一半分離層消失</div><div>分離層完全消失；出現維管束橋</div></div><div class="figure-caption">CT 胼胝質；NL 分離層；Sc 接穗；St 砧木；VB 維管束橋。日期外的未詳數值不作補造。</div></div>`;
+    const enz=[['SOD','CK6d → CK9d：活性上升','T9d 相對 CK9d：光照促進（文字敘述）'],['POD','未提供 CK6d 與 CK9d 的明確趨勢','T9d 相對 CK9d：光照促進（文字敘述）'],['CAT（觸酶）','CK6d → CK9d：活性下降（解析敘述）','T9d 相對 CK9d：光照促進（文字敘述）'],['GSH-Px','CK6d → CK9d：活性上升（解析敘述）','CK9d 與 T9d：無顯著差異（解析敘述）'],['AsA（抗壞血酸）','CK6d → CK9d：含量下降（解析敘述）','未提供 T9d 定量趨勢']];
+    const enzHtml=`<div class="figure-box"><div class="figure-title">圖二｜抗氧化酵素與 AsA 的描述性整理</div><div class="schematic-note">來源只有圖說及解析中的方向性描述，沒有原圖數值。以下僅標示明確提及的變化；「未提供」不推定為無變化。</div><div class="viz-grid">${enz.map(([n,a,b])=>`<div class="trend"><h4>${esc(n)}</h4><p>${esc(a)}</p><p>${esc(b)}</p></div>`).join('')}</div><div class="figure-caption">比較組別：CK6d、CK9d、T9d。箭頭／文字是定性描述，不是依比例繪製的數值圖。</div></div>`;
+    return timeline+enzHtml;
+  }
+  if(id==='P15-17'){
+    const aba=`<div class="figure-box"><div class="figure-title">圖甲–丙｜ABA、基因型與氣孔反應的概念示意</div><div class="schematic-note">圖說有基因型與測量項目，但未附實際曲線或氣孔孔徑數值。此處只整理題目解析明述的結論，不補畫數值曲線。</div><div class="viz-grid"><div class="trend"><h4>圖甲｜ABA 相對氣孔傳導度</h4><p><b>資料提及：</b>Col-0、cpk15-1、cpk3/4/5/6/11。</p><p><span class="arrow">●</span> 解析指出 cpk15-1 對 ABA 氣孔關閉反應受損；原始曲線缺失。</p></div><div class="trend"><h4>圖乙｜CPK15 基因型比較</h4><p><b>資料提及：</b>Col-0、cpk15-1、cpk15-2、CPK15COM-1、CPK15COM-2。</p><p><span class="arrow">●</span> 互補株用於觀察回復情形；沒有足夠數據重建曲線。</p></div><div class="trend"><h4>圖丙｜外加 ABA 後氣孔孔徑</h4><p>原圖孔徑數值未提供。解析指出 CPK15 參與氣孔大小調控，互補株並未比野生型更大。</p></div><div class="trend"><h4>圖示關係｜概念流程（非定量）</h4><svg viewBox="0 0 520 105" role="img" aria-label="ABA 與 CPK15、氣孔調節及耐旱的概念流程圖" style="width:100%;height:auto"><defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#4679db"/></marker></defs><g fill="#edf3ff" stroke="#8ba9df"><rect x="6" y="30" width="92" height="42" rx="9"/><rect x="142" y="30" width="105" height="42" rx="9"/><rect x="292" y="30" width="95" height="42" rx="9"/><rect x="430" y="30" width="84" height="42" rx="9"/></g><g font-size="12" fill="#27364a" text-anchor="middle"><text x="52" y="56">ABA 訊號</text><text x="194" y="49">CPK15 / Ca²⁺</text><text x="194" y="64">訊號調控</text><text x="339" y="56">氣孔關閉</text><text x="472" y="49">水分保留</text><text x="472" y="64">耐旱表現</text></g><g stroke="#4679db" stroke-width="2" marker-end="url(#arrowhead)"><line x1="101" y1="51" x2="136" y2="51"/><line x1="250" y1="51" x2="286" y2="51"/><line x1="390" y1="51" x2="424" y2="51"/></g></svg><p>僅表達題幹與解析的定性關係，不表示曲線、效應大小或各基因型實際數值。</p></div></div></div>`;
+    return aba+survivalFigure();
+  }
+  if(id==='P29-30'){
+    const rows=Object.entries(p.experiment_results||{}).map(([k,v])=>[k.toUpperCase(),v]);
+    return makeDataTable('芳香化酶實驗結果（原文）',['實驗','結果'],rows);
+  }
+  if(id==='P33-34' && p.table){
+    const rows=p.table.rows.map(r=>r.slice());
+    const table=makeDataTable(p.table.title,p.table.columns,rows);
+    return table+`<div class="schematic-note">表格照題庫提供的 8 列逐項呈現；原資料中的「Abc」與「aBc」表型標籤各重複兩次，依要求原樣保留，未自行更正。</div>`;
+  }
+  return '';
+}
+function renderPassage(q){
+  if(!q.passage_id)return '';
+  const p=passages.find(x=>x.id===q.passage_id); if(!p)return '';
+  const visual=passageVisuals(p.id,p);
+  const dataTable=p.table && p.id==='P13-14' ? makeDataTable(p.table.title,p.table.columns,p.table.rows) : '';
+  const captions=Array.isArray(p.figures)?`<div class="figure-caption"><b>原始圖說：</b>${p.figures.map(x=>esc(x)).join('<br>')}</div>`:'';
+  return `<details class="passage" open><summary>共同題組 ${esc(p.id)}｜題目 ${esc((p.questions||[]).join('、'))}</summary><div class="passage-body">${esc(p.text)}${dataTable}${visual}${captions}</div></details>`;
+}
+function figurePlaceholder(q){
+  if(q.number===27)return `<div class="placeholder"><b>原圖／資料佔位（第 27 題）：</b>題幹提到 T7 單側脊髓損傷示意圖，但來源 JSON 未附圖像像素；以下選項表格仍照提供內容呈現。請提供原圖以便補入。</div>`;
+  if(q.number===40)return `<div class="placeholder"><b>原圖／資料佔位（第 40 題）：</b>題幹引用 ASFV 全基因組序列比對圖，但來源 JSON 未附圖或 SNP 明細。此處不重建、不推測序列資料；請提供原圖／資料。</div>`;
+  if(q.number===37)return `<div class="placeholder"><b>原圖未隨 JSON 提供（第 37 題）：</b>題幹引用染色體互換圖；此頁不臆造圖像內容。</div>`;
+  return '';
+}
+function renderOptionsTable(q,answered){
+  const t=q.options_table, cols=t.columns||[], rows=t.rows||{};
+  const headers=cols.length && cols[0]==='' ? cols.slice(1) : cols.slice();
+  const body=Object.entries(rows).map(([letter,cells])=>{
+    const selected=selectedSet(q).has(letter), corr=keySets(q).some(s=>s.has(letter));
+    let cls=answered?(corr?'correct':(selected?'incorrect':'')):'';
+    return `<tr class="${cls}"><td class="select-cell"><label><input class="table-select" type="checkbox" data-letter="${esc(letter)}" aria-label="選擇選項 ${esc(letter)}" ${selected?'checked':''} ${answered?'disabled':''}> <b>${esc(letter)}</b></label></td>${cells.map(v=>`<td>${escapedTableCell(v)}</td>`).join('')}</tr>`;
+  }).join('');
+  return `<div class="figure-box"><div class="figure-title">選項資料表（勾選左欄選項作答）</div><div class="table-wrap"><table class="data-table"><thead><tr><th class="select-cell" scope="col">選取</th>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+function renderQuestion(){
+  const q=questions[current], id=idOf(q), saved=retakeQuestionId===id?null:progress.answers[id], chosen=selectedSet(q), keys=lettersOf(q), multi=isMulti(q);
+  const label=multi?'複選題':'單選題';
+  const opts=getOptions(q);
+  const optionsHTML=q.options_table ? renderOptionsTable(q,!!saved) : `<div class="choices">${keys.map(letter=>{const selected=chosen.has(letter), correct=keySets(q).some(s=>s.has(letter));let cls='choice'+(selected?' selected':'');if(saved&&correct)cls+=' correct';else if(saved&&selected&&!correct)cls+=' incorrect';return `<button type="button" class="${cls}" data-letter="${esc(letter)}" aria-pressed="${selected?'true':'false'}" ${saved?'disabled':''}><span class="letter">${esc(letter)}</span><span>${esc(opts[letter])}</span></button>`}).join('')}</div>`;
+  const score=saved?Number(saved.score).toFixed(saved.score%1?1:0):'—';
+  const feedback=saved?`<div class="feedback ${saved.score===2?'ok':saved.score>0?'partial':'no'}"><b>${saved.score===2?'本題滿分':saved.score>0?'部分得分': '本題 0 分'}</b>　得分 ${Number(saved.score).toFixed(saved.score%1?1:0)} / 2<br><b>標準答案組合：</b>${esc(keysText(q)||'未提供')}${q.explanation?`<br><br><b>解析：</b>${esc(q.explanation)}`:''}${q.related_question?`<br><br><b>補充：</b>${esc(q.related_question)}`:''}</div>`:'';
+  const typeText=q.question_type?` · ${esc(q.question_type)}`:'';
+  document.getElementById('quizCard').innerHTML=`<div class="topline"><span>第 ${current+1} 題／${questions.length} 題</span><span>${label}${typeText}</span></div><div class="progress"><div class="bar" style="width:${(current+1)/questions.length*100}%"></div></div>${renderPassage(q)}<div class="question">${esc(q.stem||q.question||'')}</div>${figurePlaceholder(q)}<div class="hint">${multi?'選取所有你認為正確的選項':'選取一個答案'}，再按「送出答案」。題幹若為「何者錯誤／哪些不是」，請直接選出題目要求的選項；不反轉答案鍵。</div>${optionsHTML}<div class="actions"><button class="button" id="submitAnswer" ${saved||chosen.size===0?'disabled':''}>送出答案</button><button class="button secondary" id="clearAnswer" ${saved||chosen.size===0?'disabled':''}>清除選擇</button><button class="button secondary" id="prevQuestion" ${current===0?'disabled':''}>← 上一題</button><button class="button secondary" id="nextQuestion" ${current===questions.length-1?'disabled':''}>下一題 →</button></div>${feedback}${videoBlock(q)}`;
+  document.getElementById('earned').textContent=score;
+  document.getElementById('correct').textContent=saved?keysText(q):'尚未作答';
+  document.getElementById('status').textContent=saved?'已提交':'未作答';
+  document.getElementById('sum').textContent=totalScore(); document.getElementById('sumMax').textContent=maxTotal();document.getElementById('maxTotal').textContent=maxTotal();
+  document.getElementById('submitAnswer').onclick=submitAnswer;
+  document.getElementById('clearAnswer').onclick=()=>{progress.selected[id]=[];save();renderAll()};
+  document.getElementById('prevQuestion').onclick=()=>go(current-1);
+  document.getElementById('nextQuestion').onclick=()=>go(current+1);
+  document.querySelectorAll('#quizCard .choice').forEach(b=>b.onclick=()=>toggleChoice(b.dataset.letter));
+  document.querySelectorAll('#quizCard .table-select').forEach(b=>b.onchange=()=>toggleTableChoice(b.dataset.letter,b.checked));
+}
+function toggleChoice(letter){const q=questions[current],id=idOf(q),s=selectedSet(q);if(s.has(letter))s.delete(letter);else s.add(letter);progress.selected[id]=[...s];save();renderAll();}
+function toggleTableChoice(letter,on){const q=questions[current],id=idOf(q),s=selectedSet(q);if(on)s.add(letter);else s.delete(letter);progress.selected[id]=[...s];save();renderAll();}
+function submitAnswer(){
+  const q=questions[current],id=idOf(q),sel=selectedSet(q);if(!sel.size||(progress.answers[id]&&retakeQuestionId!==id))return;
+  const score=evaluate(q,sel);const correct=score===2;
+  ensureWallet();const prev=Number(progress.answers[id]&&progress.answers[id].score)||0,gain=Math.max(0,Number((score-prev).toFixed(1)));progress.pointsEarned=Number((progress.pointsEarned+gain).toFixed(1));
+  progress.answers[id]={selected:[...sel],score,correct,submitted:new Date().toISOString()};
+  progress.selected[id]=[...sel];retakeQuestionId=null;progress.streak=correct?(Number(progress.streak)||0)+1:0;save();renderAll();
+  toast(gain>0?`＋${fmt(gain)} 分！剩餘分數 ${fmt(walletInfo().balance)}，可到「細胞夥伴」進化。`:'本題沒有新增分數。');
+}
+function totalScore(){return Number(questions.reduce((sum,q)=>sum+scoreOf(q),0).toFixed(1));}
+function go(i){if(i<0||i>=questions.length)return;retakeQuestionId=null;current=i;progress.currentQuestion=i;save();renderAll();window.scrollTo({top:0,behavior:'smooth'});}
+function renderNav(){
+  const nav=document.getElementById('questionNav');nav.innerHTML=questions.map((q,i)=>{const a=progress.answers[idOf(q)];return `<button class="qnav ${i===current?'current':''} ${a?'done':''}" type="button" aria-label="第 ${q.number||i+1} 題${a?'已作答':''}" aria-current="${i===current?'true':'false'}" data-index="${i}">${q.number||i+1}</button>`}).join('');
+  nav.querySelectorAll('.qnav').forEach(b=>b.onclick=()=>go(Number(b.dataset.index)));
+  const done=questions.filter(q=>progress.answers[idOf(q)]).length;document.getElementById('navDone').textContent=`${done} / ${questions.length} 已作答`;
+}
+const BUDDY_KINDS=['變形蟲','草履蟲','細菌（可運動型）','植物細胞','動物細胞','藻類細胞'],BRANCHES=['原核細胞路線','真核細胞路線','粒線體共生主題','葉綠體共生主題','藻類／植物細胞','纖毛蟲型夥伴','變形蟲型夥伴'],STAGES=['初始階段','代謝適應','細胞構造發展','功能分化','成熟夥伴'];
+/* 分數錢包：答題獲得的分數累積成「可用分數」，進化夥伴時消耗。
+   - 每題只計入「進步的分數」（重練時只加差額，不會重複獲得）。
+   - 第 2～5 階各需消耗 EVOLVE_COST 中對應的分數。 */
+const EVOLVE_COST=[6,10,14,18];
+const fmt=n=>String(Number((Number(n)||0).toFixed(1)));
+function ensureWallet(){
+  if(!Number.isFinite(progress.pointsEarned))progress.pointsEarned=totalScore();
+  if(!Number.isFinite(progress.pointsSpent))progress.pointsSpent=0;
+}
+function walletInfo(){ensureWallet();const earned=Number(progress.pointsEarned),spent=Number(progress.pointsSpent);return{earned,spent,balance:Math.max(0,Number((earned-spent).toFixed(1)))};}
+function evolveBuddy(id){
+  const b=progress.buddies.find(x=>x.id===id);if(!b)return;
+  const st=Number(b.stage)||0;
+  if(st>=4)return toast(`${b.name||'夥伴'}已經是成熟夥伴。`);
+  const cost=EVOLVE_COST[st],w=walletInfo();
+  if(w.balance<cost)return toast(`可用分數不足：需要 ${cost} 分，目前只有 ${fmt(w.balance)} 分。`);
+  progress.pointsSpent=Number((progress.pointsSpent+cost).toFixed(1));b.stage=st+1;save();refreshBuddies();
+  toast(`${b.name||'夥伴'}進化為「${STAGES[b.stage]}」，消耗 ${cost} 分，剩餘 ${fmt(walletInfo().balance)} 分。`);
+}
+function evolveLabel(b){
+  const st=Number(b.stage)||0;if(st>=4)return{text:'已是成熟夥伴',disabled:true};
+  const cost=EVOLVE_COST[st],ok=walletInfo().balance>=cost;
+  return{text:ok?`進化（消耗 ${cost} 分）`:`分數不足（需 ${cost} 分）`,disabled:!ok};
+}
+function updateBuddy(){
+  const score=totalScore(),w=walletInfo();
+  const b=progress.buddies.find(x=>x.id===progress.activeBuddyId)||progress.buddies[0];
+  const stage=Math.max(0,Math.min(4,Number(b.stage)||0));
+  document.getElementById('orb').className='orb'+(stage?' stage'+stage:'');
+  document.getElementById('buddyLabel').textContent=(b.name||'細胞夥伴')+'｜'+b.kind+' · '+STAGES[stage];
+  document.querySelectorAll('#cellStage .cell-dot').forEach((d,i)=>d.classList.toggle('on',i<=stage));
+  const box=document.getElementById('walletBox');
+  if(box)box.innerHTML=`<div class="wallet-main"><span class="wallet-label">🪙 剩餘分數</span><b class="wallet-num">${fmt(w.balance)}</b></div><div class="wallet-sub">累積獲得 ${fmt(w.earned)} 分　−　已消耗 ${fmt(w.spent)} 分</div>`;
+  const ev=document.getElementById('evolveActive');
+  if(ev){const l=evolveLabel(b);ev.textContent=l.disabled?l.text:`讓「${b.name||'夥伴'}」${l.text}`;ev.disabled=l.disabled;}
+  const note=document.getElementById('evoNote');
+  if(note)note.textContent='演化分支：'+b.branch+'。答題得分會累積成可用分數；進化消耗：'+EVOLVE_COST.map((c,i)=>`第 ${i+2} 階 ${c} 分`).join('、')+'。';
+  const pill=document.getElementById('walletPill');if(pill)pill.textContent=fmt(w.balance);
+  document.getElementById('total').textContent=score.toFixed(score%1?1:0);document.getElementById('streak').textContent=Number(progress.streak)||0;
+}
+function refreshBuddies(){updateBuddy();renderBuddyRoster();syncFloatingBuddy();}
+
+/* ---- 蔡任圃老師教學影片 ---- */
+function linkList(links){return links.map(([t,u])=>`<a class="external" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b>${esc(t)}</b><small>蔡任圃老師教學影片／網頁 ↗</small></a>`).join('');}
+function videoBlock(q){
+  const u=unitOfQuestion(q);
+  return `<details class="video-box"><summary>📺 蔡任圃老師教學影片｜${u?esc(u.title):'教學影片總覽'}</summary>${linkList(u?u.links.concat(TSAI_GENERAL.slice(0,1)):TSAI_GENERAL)}</details>`;
+}
+function renderUnitDirectory(){
+  const host=document.getElementById('unitDirectory');if(!host)return;
+  host.innerHTML='<div class="score-title" style="margin-top:14px">蔡任圃老師影片（依單元）</div>'+UNITS.map(u=>`<details class="video-box"><summary>${esc(u.title)}<span class="small">　第 ${u.q.join('、')} 題</span></summary>${linkList(u.links)}</details>`).join('')+linkList(TSAI_GENERAL);
+}
+function renderAll(){renderQuestion();renderNav();renderMistakes();refreshBuddies();}
+function normalizeImported(data){
+  const list=Array.isArray(data)?data:(data&&Array.isArray(data.questions)?data.questions:null);if(!list||!list.length)throw new Error('JSON 必須包含非空 questions 陣列或直接提供題目陣列。');
+  const exam=(data&&data.exam)||'匯入題庫';
+  const incomingPassages=(data&&!Array.isArray(data)&&Array.isArray(data.passages))?data.passages:[];
+  const added=list.map((raw,i)=>{
+    if(!raw||typeof raw!=='object')throw new Error(`第 ${i+1} 題不是物件。`);
+    let opts=raw.options;
+    if(Array.isArray(opts))opts=Object.fromEntries(opts.map((v,j)=>[LETTERS[j],String(v)]));
+    if(!opts||typeof opts!=='object')opts={};
+    let ans=raw.answer;
+    if(typeof ans==='number'){const k=LETTERS[ans];ans=k?[k]:[];}
+    if(!Array.isArray(ans))throw new Error(`第 ${i+1} 題缺少 answer 陣列。`);
+    const stem=raw.stem||raw.question;if(typeof stem!=='string'||!stem.trim())throw new Error(`第 ${i+1} 題缺少 stem/question。`);
+    const q={...raw,number:raw.number||i+1,passage_id:raw.passage_id||null,stem,options:raw.options_table?{}:opts,answer:ans.map(String),explanation:String(raw.explanation||''),_id:'import-'+Date.now()+'-'+i+'-'+Math.random().toString(36).slice(2,6),source_exam:raw.source_exam||exam};
+    if(Array.isArray(raw.alternative_answers))q.alternative_answers=raw.alternative_answers.map(a=>Array.isArray(a)?a.map(String):[]);
+    if(Array.isArray(raw.options_table?.rows)){ /* already in array-compatible source form */ }
+    else if(raw.options_table?.rows && typeof raw.options_table.rows==='object') q.options_table={...raw.options_table,rows:raw.options_table.rows};
+    return q;
+  });
+  return {added,incomingPassages};
+}
+
+let activePage=progress.activePage||'buddies-page';
+function activatePage(page,store=true){if(!['buddies-page','practice-page','import-page','mistakes-page','ai-page'].includes(page))page='buddies-page';activePage=page;document.querySelectorAll('.tab-page').forEach(x=>x.classList.toggle('active',x.id===page));document.querySelectorAll('.app-tab').forEach(x=>x.classList.toggle('active',x.dataset.page===page));if(store){progress.activePage=page;save();}}
+function renderMistakes(){const host=document.getElementById('mistakeList'),items=questions.map((q,i)=>({q,i,a:progress.answers[idOf(q)]})).filter(x=>x.a&&Number(x.a.score)<2);document.getElementById('mistakeCount').textContent=items.length;document.getElementById('mistakeSummary').textContent=items.length+' 題';host.innerHTML=items.length?items.map(({q,i,a})=>`<article class="mistake-item"><div class="topline"><span>第 ${esc(q.number||i+1)} 題 · ${Number(a.score)>0?'部分得分':'未得分'}</span><span class="pill">${Number(a.score).toFixed(Number(a.score)%1?1:0)} / 2 分</span></div><h3>${esc(q.stem||q.question||'')}</h3><p>${esc(q.source_exam||BANK.exam)}</p><button class="button secondary retake-btn" data-id="${esc(idOf(q))}" type="button">重新作答</button>${videoBlock(q)}</article>`).join(''):'<div class="empty-state">目前沒有待重練題目。得分低於 2 分的題目會自動收錄。</div>';}
+function beginRetake(id){const i=questions.findIndex(q=>idOf(q)===id);if(i<0)return;current=i;progress.currentQuestion=i;progress.selected[id]=[];retakeQuestionId=id;save();activatePage('practice-page');renderAll();window.scrollTo({top:0,behavior:'smooth'});}
+function renderBuddyRoster(){const host=document.getElementById('buddyRoster');if(!host)return;document.getElementById('addBuddyBtn').disabled=progress.buddies.length>=5;host.innerHTML=progress.buddies.map((b,i)=>`<article class="roster-item" data-buddy="${esc(b.id)}"><div><h3>${esc(b.name||'細胞夥伴 '+(i+1))}${progress.activeBuddyId===b.id?' <span class="pill">浮動夥伴</span>':''}</h3><div class="small">${esc(STAGES[b.stage||0])}</div></div><div class="roster-actions"><button class="button secondary select-buddy" data-id="${esc(b.id)}" type="button">設為浮動夥伴</button>${progress.buddies.length>1?`<button class="button secondary remove-buddy" data-id="${esc(b.id)}" type="button">移除</button>`:''}</div><div class="roster-fields"><div><label>夥伴名稱</label><input type="text" data-field="name" value="${esc(b.name||'')}" maxlength="20"></div><div><label>細胞／生物類型</label><select data-field="kind">${BUDDY_KINDS.map(x=>`<option ${x===b.kind?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label>演化分支</label><select data-field="branch">${BRANCHES.map(x=>`<option ${x===b.branch?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label>階段：${esc(STAGES[b.stage||0])}（${(b.stage||0)+1}／5）</label><button class="button evolve-buddy" data-id="${esc(b.id)}" type="button" ${evolveLabel(b).disabled?'disabled':''}>${evolveLabel(b).text}</button></div><div><label class="check-line"><input type="checkbox" data-field="motile" ${b.motile?'checked':''}> 自主運動</label><span class="small">關閉可拖曳</span></div><div><button class="button secondary re-evolve" data-id="${esc(b.id)}" type="button">重新演化／選分支</button></div></div></article>`).join('');}
+function syncFloatingBuddy(){const el=document.getElementById('floatingBuddy'),b=progress.buddies.find(x=>x.id===progress.activeBuddyId)||progress.buddies[0];if(!b)return;el.dataset.motile=b.motile?'1':'0';el.classList.toggle('is-motile',!!b.motile);el.classList.toggle('is-static',!b.motile);el.title=(b.name||'細胞夥伴')+'｜點擊詢問';const p=progress.buddyPosition||{x:innerWidth-62,y:innerHeight-72},x=Math.max(4,Math.min(innerWidth-48,Number(p.x)||innerWidth-62)),y=Math.max(4,Math.min(innerHeight-48,Number(p.y)||innerHeight-72));el.style.left=x+'px';el.style.top=y+'px';el.querySelector('.float-cell').textContent=({'植物細胞':'🌿','草履蟲':'🧫','動物細胞':'🔬','藻類細胞':'🪸'})[b.kind]||'🦠';}
+function persistBuddyField(el){const row=el.closest('.roster-item'),b=progress.buddies.find(x=>x.id===row?.dataset.buddy),f=el.dataset.field;if(!b||!f)return;b[f]=f==='motile'?el.checked:f==='stage'?Number(el.value):el.value;save();refreshBuddies();}
+function localBioHint(t){const text=t.toLowerCase(),hints=[['滲透|高張|質壁|水勢','水會透過選擇性通透膜朝水勢較低的一側淨移動。植物細胞在高張外液中失水，原生質體可與細胞壁分離形成質壁分離。'],['光合作用|葉綠體|光反應|卡爾文','光反應在類囊體膜產生 ATP、NADPH；碳固定反應利用它們固定 CO₂。請分清反應位置與物質／能量來源。'],['粒線體|呼吸作用|ATP|電子傳遞','糖解作用位於細胞質；真核細胞呼吸後續主要在粒線體。電子傳遞建立質子梯度，ATP 合成酶利用梯度合成 ATP。'],['減數分裂|有絲分裂|染色體|互換','有絲分裂通常維持染色體套數；減數分裂形成單套配子。同源染色體互換發生在減數分裂 I 前期。'],['孟德爾|等位基因|基因型|表現型|遺傳','先列親代基因型與配子，再推算子代。完全顯性等假設不成立時，表現型比例會改變。'],['演化|天擇|自然選擇|適存度','天擇作用於可遺傳表型差異；演化描述族群跨世代改變，不是個體因需要而改變。'],['生態系|能量|營養階層|食物鏈','能量沿營養階層流動並部分以熱散失；物質可循環。傳遞效率不是固定的 10%。'],['免疫|抗體|B細胞|T細胞','先天免疫通常快速且廣泛；適應性免疫具特異性與記憶，抗體由漿細胞分泌。']];const hit=hints.find(x=>new RegExp(x[0],'i').test(text));return (hit?'【離線學習提示】\n'+hit[1]:'【一般解題提示】\n本頁未連接 AI。先確認題目涉及的生物層級與已知條件；若附圖表，先讀座標、單位與對照組。')+'\n\n此為固定本機提示，並非 AI 生成解答；請查證教材。';}
+document.querySelectorAll('.app-tab').forEach(b=>b.addEventListener('click',()=>activatePage(b.dataset.page)));document.getElementById('mistakeList').addEventListener('click',e=>{const b=e.target.closest('.retake-btn');if(b)beginRetake(b.dataset.id);});document.getElementById('evolveActive').addEventListener('click',()=>evolveBuddy(progress.activeBuddyId));document.getElementById('addBuddyBtn').addEventListener('click',()=>{if(progress.buddies.length>=5)return toast('最多只能管理五位夥伴。');const id='buddy-'+Date.now();progress.buddies.push({id,name:'新夥伴 '+(progress.buddies.length+1),kind:'變形蟲',branch:BRANCHES[1],stage:0,motile:true});progress.activeBuddyId=id;save();refreshBuddies();});
+document.getElementById('buddyRoster').addEventListener('change',e=>persistBuddyField(e.target));document.getElementById('buddyRoster').addEventListener('click',e=>{const ev=e.target.closest('.evolve-buddy');if(ev){evolveBuddy(ev.dataset.id);return;}const c=e.target.closest('.select-buddy');if(c){progress.activeBuddyId=c.dataset.id;save();refreshBuddies();return;}const r=e.target.closest('.remove-buddy');if(r){progress.buddies=progress.buddies.filter(b=>b.id!==r.dataset.id);if(progress.activeBuddyId===r.dataset.id)progress.activeBuddyId=progress.buddies[0].id;save();refreshBuddies();return;}const v=e.target.closest('.re-evolve');if(v){const b=progress.buddies.find(x=>x.id===v.dataset.id),sel=document.getElementById('branchSelect');sel.innerHTML=BRANCHES.map(x=>`<option ${x===b.branch?'selected':''}>${esc(x)}</option>`).join('');document.getElementById('branchForm').dataset.id=b.id;document.getElementById('branchModal').classList.remove('hidden');}});
+document.getElementById('cancelBranch').onclick=()=>document.getElementById('branchModal').classList.add('hidden');document.getElementById('branchModal').onclick=e=>{if(e.target.id==='branchModal')e.currentTarget.classList.add('hidden')};document.getElementById('branchForm').onsubmit=e=>{e.preventDefault();const b=progress.buddies.find(x=>x.id===e.currentTarget.dataset.id);if(b){b.branch=document.getElementById('branchSelect').value;b.stage=0;save();refreshBuddies();}document.getElementById('branchModal').classList.add('hidden')};
+const floatEl=document.getElementById('floatingBuddy');let drag=null;floatEl.onpointerdown=e=>{if(floatEl.dataset.motile==='1')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:parseFloat(floatEl.style.left),oy:parseFloat(floatEl.style.top),moved:false};floatEl.classList.add('is-dragging');floatEl.setPointerCapture(e.pointerId)};floatEl.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const x=Math.max(4,Math.min(innerWidth-48,drag.ox+e.clientX-drag.x)),y=Math.max(4,Math.min(innerHeight-48,drag.oy+e.clientY-drag.y));if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true;floatEl.style.left=x+'px';floatEl.style.top=y+'px';progress.buddyPosition={x,y}};floatEl.onpointerup=()=>{if(!drag)return;const moved=drag.moved;drag=null;floatEl.classList.remove('is-dragging');save();if(moved)floatEl.dataset.moved='1'};floatEl.onclick=()=>{if(floatEl.dataset.moved){delete floatEl.dataset.moved;return}activatePage('ai-page')};window.onresize=()=>{progress.buddyPosition={x:Math.min(innerWidth-48,progress.buddyPosition.x),y:Math.min(innerHeight-48,progress.buddyPosition.y)};syncFloatingBuddy();save()};let motionAt=Date.now()+2000;setInterval(()=>{const b=progress.buddies.find(x=>x.id===progress.activeBuddyId);if(!b?.motile||document.hidden||Date.now()<motionAt)return;const p=progress.buddyPosition;progress.buddyPosition={x:Math.max(4,Math.min(innerWidth-52,p.x+(Math.random()-.5)*150)),y:Math.max(4,Math.min(innerHeight-52,p.y+(Math.random()-.5)*120))};syncFloatingBuddy();save();motionAt=Date.now()+3500+Math.random()*2500},1000);
+document.getElementById('aiForm').onsubmit=e=>{e.preventDefault();const input=document.getElementById('aiInput'),t=input.value.trim();if(!t)return;const log=document.getElementById('chatLog'),u=document.createElement('div');u.className='chat-msg user';u.textContent=t;const h=document.createElement('div');h.className='chat-msg helper';h.textContent=localBioHint(t);log.append(u,h);log.scrollTop=log.scrollHeight;document.getElementById('webSearchLink').href='https://www.google.com/search?q='+encodeURIComponent(t+' 生物學');input.value=''};
+
+/* ---- 匯入／匯出：支援 JSON 與 Base64（UTF-8，含 data: URI、URL-safe、換行、省略 = 補位） ---- */
+function parseBankText(raw){
+  let t=String(raw||'').replace(/^\uFEFF/,'').trim();
+  if(!t)throw new Error('內容是空的。');
+  if(/^[\[{]/.test(t)){try{return JSON.parse(t);}catch(e){throw new Error('JSON 格式有誤，請檢查括號、逗號與引號。');}}
+  const m=t.match(/^data:[^,]*?;base64,/i);if(m)t=t.slice(m[0].length);
+  t=t.replace(/\s+/g,'').replace(/-/g,'+').replace(/_/g,'/');
+  if(!/^[A-Za-z0-9+/]+={0,2}$/.test(t))throw new Error('看不出是 JSON 或 Base64：請貼上以 { 或 [ 開頭的 JSON，或有效的 Base64 文字。');
+  t=t.replace(/=+$/,'');
+  if(t.length%4===1)throw new Error('Base64 內容不完整，可能被截斷。');
+  t+='='.repeat((4-t.length%4)%4);
+  let bin;try{bin=atob(t);}catch(e){throw new Error('Base64 解碼失敗。');}
+  const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  let txt;try{txt=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch(e){throw new Error('Base64 解碼後不是 UTF-8 文字，請用 UTF-8 編碼的 JSON 再轉 Base64。');}
+  txt=txt.replace(/^\uFEFF/,'').trim();
+  try{return JSON.parse(txt);}catch(e){throw new Error('Base64 解碼成功，但內容不是有效的 JSON。');}
+}
+function toBase64Utf8(str){const bytes=new TextEncoder().encode(str);let bin='';for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(bin);}
+const importData=raw=>{try{const {added,incomingPassages}=normalizeImported(raw);const known=new Set(questions.map(idOf));const fresh=added.filter(q=>!known.has(idOf(q)));questions=questions.concat(fresh);progress.customQuestions=(progress.customQuestions||[]).concat(fresh);const passKnown=new Set(passages.map(p=>p.id));const pFresh=incomingPassages.filter(p=>!passKnown.has(p.id));passages=passages.concat(pFresh);progress.customPassages=(progress.customPassages||[]).concat(pFresh);save();renderAll();toast(`已新增 ${fresh.length} 題${pFresh.length?`、${pFresh.length} 個題組`:''}。`);document.getElementById('jsonText').value='';document.getElementById('jsonFile').value='';}catch(e){toast(e.message||'匯入失敗，請確認 JSON 格式。');}};
+document.getElementById('importBtn').onclick=()=>{
+  const file=document.getElementById('jsonFile').files[0],text=document.getElementById('jsonText').value;
+  const run=raw=>{let data;try{data=parseBankText(raw);}catch(e){toast(e.message||'匯入失敗。');return;}importData(data);};
+  if(text.trim())run(text);
+  else if(file){const r=new FileReader();r.onload=()=>run(r.result);r.onerror=()=>toast('讀取檔案失敗。');r.readAsText(file,'utf-8');}
+  else toast('請先選擇檔案，或貼上 JSON／Base64 內容。');
+};
+document.getElementById('jsonFile').onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>{document.getElementById('jsonText').value=r.result;};r.readAsText(f,'utf-8');}};
+function bankJson(){const output={exam:BANK.exam,source_file:BANK.source_file,total_questions:questions.length,notes:BANK.notes,passages,questions:questions.map(q=>{const x={...q};delete x._id;return x;})};return JSON.stringify(output,null,2);}
+function downloadText(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+document.getElementById('exportBtn').onclick=()=>downloadText('生奧練習室_題庫備份.json',bankJson(),'application/json;charset=utf-8');
+document.getElementById('exportB64Btn').onclick=()=>downloadText('生奧練習室_題庫備份.b64.txt',toBase64Utf8(bankJson()),'text/plain;charset=utf-8');
+document.getElementById('copyB64Btn').onclick=()=>{const b64=toBase64Utf8(bankJson());const box=document.getElementById('jsonText');box.value=b64;box.select();
+  const ok=()=>toast('已複製 Base64（也已放入上方文字框）。'),fail=()=>{try{document.execCommand('copy')?ok():toast('已放入上方文字框，請手動複製。');}catch(e){toast('已放入上方文字框，請手動複製。');}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(b64).then(ok,fail);else fail();};
+document.getElementById('resetBtn').onclick=()=>{if(confirm('確定清除目前作答選擇、得分、連續全對紀錄與剩餘分數？題庫與夥伴已進化的階段會保留。')){progress.answers={};progress.selected={};progress.streak=0;progress.pointsEarned=0;progress.pointsSpent=0;save();renderAll();toast('作答進度已重設。');}};
+renderAll();
+renderUnitDirectory();
+activatePage(activePage,false);
+
+/* ---- PWA：離線快取與持久儲存（僅在 http/https 下啟用；桌面版 file:// 不需要） ---- */
+if (location.protocol === 'http:' || location.protocol === 'https:') {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
