@@ -31,6 +31,8 @@
       "app.js",
       "bank.js",
       "units.js",
+      "cells.js",
+      "figures.js",
       "main.js",
       "icon-192.png",
       "icon-512.png",

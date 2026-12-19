@@ -161,3 +161,53 @@ html{background:#3a2314}
 .app-tab .ti{font-size:18px;line-height:1}
 .app-tab .tt{display:block;text-align:center}
 .app-tabs{box-shadow:0 8px 8px -8px #000a}
+.import-area textarea,.import-area input[type=file]{width:100%;max-width:100%;box-sizing:border-box}
+
+/* ===== 細胞夥伴繪圖（Q 版附標示） ===== */
+.buddy.cell-buddy{height:auto;display:block;padding:8px 4px 10px}
+.cell-art svg{display:block;width:100%;height:auto;overflow:visible}
+.cell-buddy .buddy-label{position:static;text-align:center;margin-top:2px;font-size:14px}
+.stage-note{margin:8px 0 10px;padding:8px 10px;border-radius:8px;background:#f1e2bd;border:1px dashed #b99a5f;color:#4b3417;font-size:13px;line-height:1.6}
+.cell-bob{animation:cellBob 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes cellBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.5px)}}
+@media(prefers-reduced-motion:reduce){.cell-bob{animation:none}}
+.floating-buddy{width:50px;height:50px;background:radial-gradient(circle at 35% 30%,#fffaf0,#ecd8a4 75%,#cdb070)}
+.float-cell{font-size:0;width:100%;height:100%;display:block}
+.float-cell svg{display:block;width:100%;height:100%;border-radius:50%}
+.float-cell .cell-bob{animation:none}
+
+/* ===== 題目附圖與放大檢視 ===== */
+.fig-wrap{margin:10px 0}
+.fig{margin:8px 0;padding:8px;border:1px solid #cfb07a;border-radius:8px;background:#fffdf6}
+.fig-img{display:block;width:100%;height:auto;cursor:zoom-in;border-radius:4px;background:#fff}
+.fig figcaption{margin-top:6px;font-size:12.5px;line-height:1.5;color:#5a4526}
+.lightbox{position:fixed;inset:0;z-index:9999;background:rgba(24,12,4,.94);display:flex;flex-direction:column}
+.lightbox.hidden{display:none}
+.lb-bar{display:flex;gap:8px;padding:10px;padding-top:calc(10px + env(safe-area-inset-top,0px));justify-content:center}
+.lb-bar .button{width:auto;min-width:96px;padding:8px 12px}
+.lb-scroll{flex:1;overflow:auto;padding:0 8px 16px;-webkit-overflow-scrolling:touch}
+#lbImg{display:block;max-width:none;height:auto;background:#fff;border-radius:4px;margin:0 auto}
+body.no-scroll{overflow:hidden}
+
+/* ===== 細胞動畫（可由「關閉動畫」按鈕停用） ===== */
+@keyframes cilia{from{transform:rotate(-17deg)}to{transform:rotate(17deg)}}
+.cil{animation:cilia .85s ease-in-out infinite alternate}
+@keyframes contract{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.93)}}
+.contract{transform-box:fill-box;transform-origin:center;animation:contract 1.7s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}18%{transform:scale(1.05)}36%{transform:scale(1)}}
+.beat{transform-box:fill-box;transform-origin:center;animation:beat 1s ease-in-out infinite}
+html[data-anim="off"] .cil,html[data-anim="off"] .contract,html[data-anim="off"] .beat,html[data-anim="off"] .cell-bob{animation:none}
+.anim-toggle{display:block;margin:6px auto 0;width:auto;padding:6px 14px;font-size:13px}
+
+/* ===== 人類細胞分支選擇與特殊測試 ===== */
+.human-dialog,.exam-dialog{max-width:520px;width:calc(100% - 24px);max-height:88vh;overflow:auto}
+.hm-list{display:grid;gap:8px;margin:10px 0}
+.hm-opt{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;border:1px solid #b99a5f;border-radius:10px;background:#fffaf0;color:#2b1d10;cursor:pointer;font:inherit}
+.hm-opt:hover{background:#f6e7bd;border-color:#8f6d22}
+.hm-prev{flex:0 0 64px;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff7de,#ecd8a4);overflow:hidden;border:1px solid #cfb07a}
+.hm-prev svg{display:block;width:100%;height:100%}
+.hm-txt{display:flex;flex-direction:column;gap:2px}
+.hm-txt b{font-family:var(--serif);font-size:15px}
+.hm-txt small{color:#6f5638;font-size:12.5px;line-height:1.5}
+.exam-dialog h2{margin:0 0 6px}
+.branch-modal{z-index:9500}

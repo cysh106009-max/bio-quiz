@@ -4,59 +4,33 @@
 
 所有作答紀錄只存在你的裝置（localStorage），不會上傳。
 
-## 專案結構
+## 專案結構（所有檔案都在最外層）
 
 ```
 index.html            頁面骨架
-css/style.css         樣式
-js/bank.js            50 題題庫資料
-js/app.js             程式邏輯
+style.css             樣式（木質圖書館風格）
+bank.js               50 題題庫資料
+units.js              蔡任圃老師影片連結（依單元）
+cells.js              細胞夥伴繪圖（Q 版附標示、動畫、人類細胞支線）
+figures.js            題目附圖（取自 2026複賽A.pdf，已壓縮）
+app.js                程式邏輯
 sw.js                 離線快取（Service Worker）
 manifest.webmanifest  PWA 安裝設定
-icons/  build/        圖示
-electron/main.js      桌面 App 外殼
+icon*.png favicon-32.png  圖示
+main.js               桌面 App 外殼（Electron）
 package.json          桌面 App 打包設定
-.github/workflows/    自動部署與自動打包
 ```
 
-## 一、上傳到 GitHub
+## 上傳到 GitHub 並開啟網頁版
 
-1. 在 GitHub 建立新的 repository（例如 `bio-quiz`），不要勾選 README。
-2. 把本資料夾的**全部內容**（含隱藏的 `.github`、`.gitignore`）上傳到 repo 的 `main` 分支。
-   網頁版：進入 repo →「uploading an existing file」→ 拖曳整個資料夾內容 → Commit。
+1. 建立 repository，把本資料夾的所有檔案上傳到 `main` 分支（網頁版：Add file → Upload files，可一次多選）。
+2. 設定 → Pages → Source 選 **Deploy from a branch** → Branch 選 `main`、`/(root)` → Save。
+3. 約 1–2 分鐘後，網址為 `https://<帳號>.github.io/<repo 名稱>/`。
+4. 用 Chrome 或 Edge 開啟網址，選「安裝」即可成為離線可用的 App。
 
-## 二、開啟網頁版（GitHub Pages）
+## 下載桌面安裝檔（選用）
 
-1. repo →「Settings」→「Pages」→「Build and deployment」→ Source 選 **GitHub Actions**。
-2. 回到「Actions」分頁，等「部署網頁版」跑完（約 1 分鐘）。
-3. 網址為 `https://<你的帳號>.github.io/<repo 名稱>/`。
-
-### 安裝成桌面／手機 App（最簡單）
-
-用 Chrome 或 Edge 開啟上述網址，網址列右側會出現「安裝」圖示（手機：選單 →「加入主畫面」）。安裝後可離線使用，像一般 App 一樣開啟。
-
-## 三、下載桌面安裝檔（Windows / macOS / Linux）
-
-1. repo →「Settings」→「Actions」→「General」→ Workflow permissions 選 **Read and write permissions** → Save。
-2. 發佈版本：repo →「Releases」→「Draft a new release」→ Tag 輸入 `v1.0.0`（要以 `v` 開頭）→ Publish release。
-3. 到「Actions」等「打包桌面 App」三個平台跑完（約 5–10 分鐘），安裝檔會自動出現在該 Release 的 Assets：
-   - Windows：`.exe` 安裝檔與免安裝 portable 版
-   - macOS：`.dmg`（未簽章，首次開啟請「右鍵 → 打開」）
-   - Linux：`.AppImage`（`chmod +x` 後執行）
-
-## 本機測試
-
-```bash
-npm install
-npm start          # 以桌面視窗執行
-npm run serve      # 以網頁方式在 http://localhost:8080 預覽
-npm run dist:win   # 在本機打包（也可 dist:mac / dist:linux）
-```
-
-## 更新題庫或程式後
-
-- 網頁版：推送到 `main` 即自動重新部署。更新後請把 `sw.js` 第一行的 `CACHE` 版本號加 1，使用者才會拿到新版離線快取。
-- 桌面版：修改 `package.json` 的 `version`，再發佈新 tag（如 `v1.0.1`）。
+在 repo 建立 `.github/workflows/release.yml`（Add file → Create new file，檔名輸入該路徑），內容請用提供的 `release.yml`。再到 Releases 發佈 `v1.0.0` 這類以 v 開頭的標籤，Windows／macOS／Linux 安裝檔會自動產生在該 Release。macOS 的 `.dmg` 未簽章，首次開啟請「右鍵 → 打開」。
 
 ## 匯入題庫（JSON 或 Base64）
 
@@ -66,6 +40,29 @@ npm run dist:win   # 在本機打包（也可 dist:mac / dist:linux）
 - 上述 JSON 的 **Base64**（須為 UTF-8 編碼）。支援 `data:…;base64,` 前綴、URL-safe（`-`、`_`）、換行與省略結尾 `=`
 
 「下載 Base64 備份」與「複製 Base64」產生的內容可直接再匯入。
+
+## 練習與錯題
+
+- 練習頁每次**隨機挑題**（優先抽還沒作答的），頁面上不顯示題號，只顯示「已作答 X／Y 題」；按「下一題（隨機）」換題。
+- 錯題練習頁的「重新作答」**就地展開作答卡**，答完按「完成」，不會跳回練習頁。
+
+## 細胞夥伴的外觀與演化
+
+所有夥伴都從**最原始的原核細胞**開始（無細胞核；有細胞壁、細胞膜、擬核、核糖體），依階段逐步演化：
+原始原核細胞 → 代謝適應（細胞膜內摺、質體、鞭毛）→ 細胞構造發展（真核路線出現細胞核、外形開始特化）→ 功能分化（粒線體、內質網、高爾基體、液泡）→ 成熟夥伴。
+不同類型的外觀不同：變形蟲有不規則外形與偽足、草履蟲有纖毛與口溝、細菌保持原核構造並長出菌毛與莢膜、植物細胞有細胞壁與中央液泡、藻類細胞有鞭毛與杯狀葉綠體、動物細胞有中心體與溶體。演化分支會以黃色虛線標出該主題的重點構造。
+
+## 細胞動畫
+
+變形蟲的偽足會慢慢伸縮、草履蟲與纖毛上皮細胞的纖毛會擺動、細菌與藻類的鞭毛會擺動、心肌會跳動、神經元會傳遞訊號。細胞圖下方的按鈕可「關閉／開啟動畫」，設定會記住；若系統開啟「減少動態效果」，預設為關閉。浮動夥伴是簡化版：只保留細胞核與偽足、纖毛、鞭毛等外形與動作。
+
+## 人類細胞分支
+
+動物細胞演化到「成熟夥伴」後，可進入人類細胞分支（上皮 5 分 → 結締 7 分 → 肌肉 9 分 → 神經 11 分 → 中樞神經 14 分），每個組織可選不同細胞（共 14 種）。要進化為「中樞神經細胞」前，必須通過特殊測驗：從「神經與肌肉」「內分泌與激素」單元隨機抽 5 題，滿分 10 分，8 分以上通過；測驗不計入剩餘分數，失敗可重新挑戰。
+
+## 題目附圖
+
+第 13～17、27、35、37、40 題的原圖放在 `figures.js`，點圖片可放大查看。
 
 ## 細胞夥伴的演化規則（分數錢包）
 
