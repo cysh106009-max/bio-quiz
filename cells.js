@@ -321,6 +321,72 @@ const CellArt = (function () {
     return { back, body, front, co };
   }
 
+  /* ---------- 古菌（古細菌界）：S 層、醚鍵膜、DNA 纏繞組織蛋白，耐極端環境 ---------- */
+  function archaeon(stage, u, o) {
+    const cx = CX, cy = CY, hl = o.hl, M = o.mini, R = [0, 0, 46, 50, 52][stage];
+    const fn = t => R + 5 * Math.sin(3 * t + 0.4) + 3 * Math.sin(5 * t + 1);
+    const P = t => { const r = fn(t); return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; };
+    const Ps = t => { const r = fn(t) + 8; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; };
+    let back = '', body = '', front = '', co = [];
+    const fl = [{ x: cx + R - 6, y: cy + 18, a: 0.7, l: 38 }];
+    if (stage >= 3) fl.push({ x: cx - R + 6, y: cy + 20, a: Math.PI - 0.7, l: 38 });
+    fl.forEach((f, i) => { back += flagA(f.x, f.y, f.a, f.l, 4, 2, 2.6, 1.5 + i * 0.2) + `<circle cx="${n1(f.x)}" cy="${n1(f.y)}" r="2.4" fill="#8a6a3a"/>`; });
+    /* S 層：外圍一圈規則排列的蛋白質小點 */
+    let sl = ''; for (let i = 0; i < 46; i++) { const p = Ps(i / 46 * Math.PI * 2); sl += `<circle cx="${n1(p[0])}" cy="${n1(p[1])}" r="2.5" fill="#d8b36a" stroke="#a9833a" stroke-width=".8"/>`; }
+    back += sl;
+    if (stage >= 4 && !M) for (let k = 0; k < 10; k++) { const t = k / 10 * Math.PI * 2 + 0.2, p = Ps(t); back += `<path d="M${n1(p[0])},${n1(p[1])} l${n1(Math.cos(t) * 11)},${n1(Math.sin(t) * 11)}" stroke="#a78b57" stroke-width="1.5" stroke-linecap="round"/>`; }
+    body += `<path d="${outline(P, 100)}" fill="url(#${u}ar)" stroke="#2f8f83" stroke-width="3.4" stroke-linejoin="round"/>`;
+    body += `<path d="${outline(t => { const r = fn(t) - 5; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; }, 100)}" fill="none" stroke="rgba(47,143,131,.35)" stroke-width="1.6"/>`;
+    const nx = cx + 2, ny = cy + 12;
+    body += nucleoid(nx, ny, 1.1, hl === 'nucleoid' && !M);
+    if (!M) {
+      for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2; body += `<circle cx="${n1(nx + Math.cos(a) * 16)}" cy="${n1(ny + Math.sin(a) * 13)}" r="2.8" fill="#e6b34a" stroke="#a9833a" stroke-width=".8"/>`; }
+      body += dots([[-22, -2], [20, -12], [-8, 30], [26, 20], [-30, 18]], 2.2, '#5b6a9c', cx, cy);
+    }
+    if (stage >= 3 && !M) for (let k = 0; k < 3; k++) { const x = cx - 22 + k * 22; body += `<path d="M${x},${cy - R - 20} q4,-6 0,-12 t0,-12" fill="none" stroke="#ff8e6a" stroke-width="2.2" stroke-linecap="round" opacity=".7"><animate attributeName="opacity" values=".15;.9;.15" dur="${(2 + k * 0.4).toFixed(1)}s" repeatCount="indefinite"/></path>`; }
+    if (stage >= 4 && !M) for (let k = 0; k < 3; k++) { const x = cx + R + 4 + k * 5, y = cy - 10 - k * 14; back += `<circle cx="${x}" cy="${y}" r="${3 + k}" fill="rgba(255,255,255,.6)" stroke="#9fd6cd" stroke-width="1.2"><animate attributeName="cy" values="${y + 8};${y - 14};${y + 8}" dur="${(3 + k * 0.7).toFixed(1)}s" repeatCount="indefinite"/></circle>`; }
+    front += eyes(cx - 2, cy - 12, 22, 1.25, true, M);
+    if (!M) front += `<ellipse cx="${cx - R * .4}" cy="${cy - R * .55}" rx="10" ry="4.6" fill="#fff" opacity=".55" transform="rotate(-30 ${cx - R * .4} ${cy - R * .55})"/>`;
+    const ps = Ps(-0.8), pm = P(2.7);
+    co = [{ name: 'S 層', desc: '蛋白質外殼', tx: ps[0], ty: ps[1], side: 'R' }, { name: '細胞膜', desc: '醚鍵脂質', tx: pm[0], ty: pm[1], side: 'L' }, { name: '擬核', desc: 'DNA 纏組織蛋白', tx: nx - 8, ty: ny, side: 'L' }, { name: '古菌鞭毛', desc: '推動前進', tx: fl[0].x + 20, ty: fl[0].y + 14, side: 'R' }];
+    if (stage >= 3) co.push({ name: '耐極端環境', desc: '高溫、高鹽、無氧', tx: cx, ty: cy - R - 26, side: 'L' });
+    if (stage >= 4) co.push({ name: '菌毛', desc: '附著表面', tx: Ps(1.1)[0] + 6, ty: Ps(1.1)[1] + 8, side: 'R' });
+    return { back, body, front, co };
+  }
+
+  /* ---------- 真菌細胞（酵母菌，會出芽） ---------- */
+  function fungus(stage, u, o) {
+    const cx = CX - 8, cy = CY + 6, hl = o.hl, M = o.mini, rx = 50, ry = 42, br = stage >= 4 ? 24 : 15;
+    let back = '', body = '', front = '', co = [];
+    const bx = cx + 40, by = cy - 34;
+    back += `<g transform="translate(${bx},${by})"><g><animateTransform attributeName="transform" type="scale" values="${stage >= 4 ? '.82;1.06;.82' : '.9;1.05;.9'}" dur="4.5s" repeatCount="indefinite"/><circle r="${br + 4}" fill="none" stroke="#c9a45f" stroke-width="7"/><circle r="${br}" fill="url(#${u}yl)" stroke="#c28f2c" stroke-width="2.4"/>${M ? '' : `<circle cx="${br * .15}" cy="${br * .1}" r="${n1(br * .38)}" fill="url(#${u}n)" stroke="#5468c4" stroke-width="1.6"/>`}</g></g>`;
+    back += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#c9a45f" stroke-width="10"/>`;
+    body += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#${u}yl)" stroke="#c28f2c" stroke-width="2.6"/>`;
+    if (!M) {
+      body += vacuole(cx + 26, cy + 14, 17, 14, u);
+      body += mito(cx - 34, cy + 20, 24, 0.95, hl === 'mito') + mito(cx + 2, cy + 30, -10, 0.9, hl === 'mito');
+      if (stage >= 4) body += golgi(cx - 30, cy - 22, 0.62, -10);
+      body += `<circle cx="${cx - 48}" cy="${cy - 6}" r="4" fill="none" stroke="#a9833a" stroke-width="1.5"/>`;
+    }
+    body += nucleus(cx - 8, cy - 6, stage >= 4 ? 17 : 15, u, hl === 'nucleus' && !M, true, M);
+    co = [{ name: '細胞壁', desc: '含幾丁質', tx: cx - rx - 4, ty: cy + 8, side: 'L' }, { name: '細胞核', desc: '含遺傳物質', tx: cx - 14, ty: cy - 12, side: 'L' }, { name: '芽體', desc: '出芽生殖', tx: bx + br * .5, ty: by - br * .5, side: 'R' }];
+    if (!M) co.push({ name: '液泡', desc: '儲存與分解', tx: cx + 26, ty: cy + 14, side: 'R' }, { name: '粒線體', desc: '產生能量', tx: cx - 34, ty: cy + 20, side: 'L' });
+    if (stage >= 4) co.push({ name: '高爾基體', desc: '分泌處理', tx: cx - 30, ty: cy - 22, side: 'L' }, { name: '芽痕', desc: '曾出芽的位置', tx: cx - 48, ty: cy - 6, side: 'L' });
+    return { back, body, front, co };
+  }
+
+  /* ---------- 剛演化出細胞核的原始真核細胞（真核域、尚未選界） ---------- */
+  function earlyEuk(u, o) {
+    const cx = CX, cy = CY, M = o.mini, hl = o.hl;
+    const fn = t => 48 + 3 * Math.sin(3 * t + 0.5) + 2 * Math.sin(5 * t + 1.2);
+    const P = t => { const r = fn(t); return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; };
+    let body = `<path d="${outline(P)}" fill="url(#${u}b)" stroke="#4a98b4" stroke-width="2.8"/>`;
+    if (!M) body += dots([[-30, -20], [30, 6], [-12, 34], [20, -34], [-40, 10], [40, -12]], 1.4, '#6fb0c6', cx, cy) + er(cx - 46, cy - 20, 0.7, 10) + `<circle cx="${cx + 30}" cy="${cy + 22}" r="5" fill="#f4fcff" stroke="#7db4cb" stroke-width="1.6"/><circle cx="${cx + 38}" cy="${cy - 20}" r="4" fill="#f4fcff" stroke="#7db4cb" stroke-width="1.6"/>`;
+    body += nucleus(cx - 4, cy - 2, 18, u, hl === 'nucleus' && !M, true, M);
+    const mem = P(Math.PI * 0.98);
+    return { back: '', body, front: '', co: [{ name: '細胞核', desc: 'DNA 被核膜包住', tx: cx - 14, ty: cy - 10, side: 'L' }, { name: '細胞膜', desc: '柔軟可變形', tx: mem[0] + 3, ty: mem[1] - 6, side: 'L' }, { name: '內膜系統', desc: '開始形成', tx: cx - 38, ty: cy - 16, side: 'L' }, { name: '小囊泡', desc: '運送與儲存', tx: cx + 30, ty: cy + 22, side: 'R' }] };
+  }
+
   /* ---------- 人類細胞支線（動物細胞成熟後可進入） ---------- */
   const HUMAN = [
     { name: '上皮組織細胞', desc: '覆蓋身體表面與管腔，負責保護、吸收與分泌。', subs: [
@@ -330,18 +396,22 @@ const CellArt = (function () {
     { name: '結締組織細胞', desc: '連結、支持與保護身體各部位，細胞間有許多基質。', subs: [
       { id: 'fibroblast', name: '纖維母細胞', note: '分泌膠原蛋白等纖維，是結締組織最常見的細胞。' },
       { id: 'adipocyte', name: '脂肪細胞', note: '中央有大型脂肪滴儲存能量，細胞核被擠到邊緣。' },
-      { id: 'rbc', name: '紅血球', note: '血液是特殊的結締組織；紅血球呈雙凹圓盤、沒有細胞核，負責運送氧氣。' }] },
+      { id: 'osteocyte', name: '骨細胞', note: '位於骨基質的骨陷窩中，以細長突起經骨小管互相連絡，維持骨組織。' },
+      { id: 'rbc', name: '紅血球', note: '血液是特殊的結締組織；紅血球呈雙凹圓盤、沒有細胞核，負責運送氧氣。' },
+      { id: 'wbc', name: '白血球（嗜中性球）', note: '免疫防禦細胞；嗜中性球有多葉核，會伸出偽足吞噬細菌（其他白血球如淋巴球、單核球各有分工）。' }] },
     { name: '肌肉組織細胞', desc: '能收縮產生運動，細胞內有大量肌動蛋白與肌凝蛋白。', subs: [
       { id: 'skeletal', name: '骨骼肌細胞', note: '長圓柱形的多核肌纖維，有橫紋，受意志控制。' },
       { id: 'cardiac', name: '心肌細胞', note: '有橫紋且分支，以間盤相連，不受意志控制。' },
       { id: 'smooth', name: '平滑肌細胞', note: '梭形、單一細胞核、沒有橫紋，位於內臟與血管壁。' }] },
-    { name: '神經組織細胞', desc: '接收刺激並傳導神經衝動，是身體的通訊網路。', subs: [
+    { name: '神經組織細胞', desc: '接收刺激並傳導神經衝動，是身體的通訊網路；內含神經元與各種膠細胞。', subs: [
       { id: 'sensory', name: '感覺神經元', note: '把感受器接收的訊息傳向中樞。' },
       { id: 'motor', name: '運動神經元', note: '細胞本體有多條樹突，軸突有髓鞘，把指令傳給肌肉或腺體。' },
-      { id: 'glia', name: '神經膠細胞', note: '以星狀膠細胞為例：支持、滋養並保護神經元，本身不傳導神經衝動。' }] },
-    { name: '中樞神經細胞', desc: '位於腦與脊髓，負責整合訊息、思考與控制全身（需通過特殊測試）。', subs: [
-      { id: 'pyramidal', name: '大腦皮質錐狀神經元', note: '胞體呈錐形，頂樹突向上延伸，負責思考與運動指令。' },
-      { id: 'purkinje', name: '小腦浦金氏細胞', note: '樹突呈扇形大量分支，參與動作協調與平衡。' }] }
+      { id: 'astrocyte', name: '星狀膠細胞', note: '中樞神經的膠細胞：支持與滋養神經元、參與血腦障壁，本身不傳導神經衝動。' },
+      { id: 'oligodendrocyte', name: '寡突膠細胞', note: '中樞神經的膠細胞：形成髓鞘，一個細胞的突起可包覆多條軸突。' },
+      { id: 'microglia', name: '微膠細胞', note: '中樞神經的免疫細胞：體積小、突起細長，負責監視環境並吞噬碎屑與病原體。' },
+      { id: 'schwann', name: '許旺氏細胞', note: '周邊神經的膠細胞：形成髓鞘，一個細胞包覆一段軸突，髓鞘之間是蘭氏結。' }] },
+    { name: '中樞神經細胞', desc: '位於大腦皮質的神經元，負責思考、記憶與發出運動指令（需通過特殊測驗）。', subs: [
+      { id: 'pyramidal', name: '大腦皮質錐狀神經元', note: '胞體呈錐形，頂樹突向上延伸，是大腦皮質最主要的神經元，負責思考與運動指令。' }] }
   ];
   const HUMAN_COST = [5, 7, 9, 11, 14];
 
@@ -463,7 +533,7 @@ const CellArt = (function () {
         co = [{ name: '樹突', desc: '接收訊息', tx: 100, ty: 100, side: 'L' }, { name: '細胞本體', desc: '含細胞核', tx: 116, ty: 154, side: 'L' }, { name: '軸突', desc: '傳出指令', tx: 160, ty: 140, side: 'L' }, { name: '髓鞘', desc: '加速傳導', tx: 196, ty: 134, side: 'R' }, { name: '蘭氏結', desc: '髓鞘之間的空隙', tx: 208, ty: 140, side: 'R' }, { name: '軸突末梢', desc: '連到肌肉', tx: 262, ty: 140, side: 'R' }];
         break;
       }
-      case 'glia': {
+      case 'glia': case 'astrocyte': {
         const fn = t => 22 + 32 * Math.pow(Math.abs(Math.cos(4 * (t + 0.2))), 3.2);
         const P = t => { const r = fn(t); return [cx + r * Math.cos(t), cy - 8 + r * Math.sin(t)]; };
         if (!M) body += `<path d="M96,206 C130,194 220,222 264,200" stroke="#d9695f" stroke-width="15" fill="none" stroke-linecap="round" opacity=".92"/><path d="M96,206 C130,194 220,222 264,200" stroke="#ffb0a6" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="3 9"/>`;
@@ -493,13 +563,83 @@ const CellArt = (function () {
         co = [{ name: '樹突', desc: '扇形大量分支', tx: 142, ty: 92, side: 'L' }, { name: '細胞本體', desc: '位於顆粒層旁', tx: 164, ty: 196, side: 'L' }, { name: '軸突', desc: '傳往小腦核', tx: 180, ty: 232, side: 'R' }, { name: '突觸', desc: '接收平行纖維', tx: 214, ty: 86, side: 'R' }];
         scale = 0.82; break;
       }
+      case 'osteocyte': {
+        body += `<rect x="108" y="76" width="144" height="132" rx="16" fill="#ead6aa" stroke="#b9954f" stroke-width="2.6"/>`;
+        if (!M) { body += `<path d="M118,98 Q180,76 242,98 M114,118 Q180,92 246,118 M114,168 Q180,196 246,168 M118,188 Q180,208 242,188" fill="none" stroke="#d5b878" stroke-width="2"/>`; }
+        const ang = [0, 0.8, 1.57, 2.35, 3.14, 3.93, 4.71, 5.5];
+        ang.forEach((a, i) => { const x1 = cx + Math.cos(a) * 34, y1 = cy - 4 + Math.sin(a) * 25, x2 = cx + Math.cos(a) * 66, y2 = cy - 4 + Math.sin(a) * (a === 1.57 || a === 4.71 ? 56 : 44); body += `<path d="M${n1(x1)},${n1(y1)} L${n1(x2)},${n1(y2)}" stroke="#7a5a2a" stroke-width="3.4" stroke-linecap="round"/><path d="M${n1(x1)},${n1(y1)} L${n1(x2)},${n1(y2)}" stroke="#d9c4f3" stroke-width="1.6" stroke-linecap="round"/>`; });
+        body += `<ellipse cx="${cx}" cy="${cy - 4}" rx="36" ry="27" fill="#fff9ec" stroke="#8a6a3a" stroke-width="2"/><ellipse cx="${cx}" cy="${cy - 4}" rx="30" ry="22" fill="${FILL.lc}" stroke="#8d6fc7" stroke-width="2.4"/>`;
+        body += nucE(cx, cy - 4, 16, 11, u, 0, M);
+        co = [{ name: '骨基質', desc: '含鈣磷礦物質', tx: 118, ty: 182, side: 'L' }, { name: '骨陷窩', desc: '細胞住的小室', tx: cx - 33, ty: cy - 12, side: 'L' }, { name: '細胞突起', desc: '經骨小管相連', tx: cx + 52, ty: cy - 14, side: 'R' }, { name: '細胞核', desc: '含遺傳物質', tx: cx + 8, ty: cy - 6, side: 'R' }];
+        scale = 1.0; break;
+      }
+      case 'wbc': {
+        /* 遷移中的嗜中性球：極化外形（前緣片狀偽足、後端尾足）、邊緣皺褶、多葉核、顆粒，並正在吞噬細菌 */
+        const wx = cx - 6, wy = cy + 2, N = 72, F = 6;
+        const fnT = (t, ph) => {
+          let r = 44 + 1.7 * Math.sin(9 * t + ph) + 1.2 * Math.sin(15 * t - ph * 1.3);
+          r += 20 * Math.exp(-Math.pow(Math.abs(angd(t, 0.1)) / 0.6, 2.4)) * (0.82 + 0.18 * Math.sin(ph));
+          r += 13 * Math.exp(-Math.pow(Math.abs(angd(t, Math.PI)) / 0.34, 2.2)) * (0.86 + 0.14 * Math.sin(ph + 1));
+          r += 14 * Math.exp(-Math.pow(Math.abs(angd(t, -0.85)) / 0.28, 2.4)) * (0.74 + 0.26 * Math.sin(ph + 2));
+          r -= 7 * Math.exp(-Math.pow(Math.abs(angd(t, -0.5)) / 0.2, 2));
+          return r;
+        };
+        const fr = []; for (let f = 0; f < F; f++) { const ph = f / F * Math.PI * 2, pts = []; for (let i = 0; i < N; i++) { const t = i / N * Math.PI * 2, r = fnT(t, ph); pts.push([wx + r * Math.cos(t), wy + r * Math.sin(t)]); } fr.push(closedPath(pts)); }
+        const mo = `<animate attributeName="d" dur="7s" repeatCount="indefinite" values="${fr.concat(fr[0]).join(';')}"/>`;
+        /* 細胞外的細菌（正被杯狀偽足包圍） */
+        if (!M) back += `<g transform="translate(${wx + 52},${wy - 34}) rotate(35)"><rect x="-11" y="-5" width="22" height="10" rx="5" fill="#8fd47a" stroke="#4a9a3a" stroke-width="1.6"/><path d="M-6,-1 h12" stroke="#d4f2c8" stroke-width="1.4"/></g><g transform="translate(${wx + 68},${wy - 14}) rotate(-15)"><rect x="-9" y="-4" width="18" height="8" rx="4" fill="#8fd47a" stroke="#4a9a3a" stroke-width="1.5"/></g>`;
+        body += `<path d="${fr[0]}" fill="url(#${u}wb)" stroke="#6a8fb0" stroke-width="2.8" stroke-linejoin="round">${mo}</path>`;
+        if (!M) {
+          /* 顆粒：細胞質中大量細小顆粒 */
+          let g = ''; for (let i = 0; i < 42; i++) { const a = i * 2.39996, r = 10 + 40 * Math.sqrt((i % 14) / 14 + 0.05) * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.7))); const x = wx + Math.cos(a) * r * 1.08, y = wy + Math.sin(a) * r * 0.92; if (Math.hypot(x - (wx - 6), y - (wy + 4)) < 30) continue; g += `<circle cx="${n1(x)}" cy="${n1(y)}" r="${i % 3 ? 1.3 : 1.9}" fill="${i % 4 ? '#e8a0c0' : '#c9a6e6'}" opacity=".85"/>`; }
+          body += g;
+          /* 已被吞入的細菌（吞噬小體） */
+          body += `<circle cx="${wx + 30}" cy="${wy - 16}" r="9.5" fill="rgba(255,255,255,.7)" stroke="#8fb6c9" stroke-width="1.8" stroke-dasharray="3 2"/><g transform="translate(${wx + 30},${wy - 16}) rotate(25)"><rect x="-6" y="-2.8" width="12" height="5.6" rx="2.8" fill="#8fd47a" stroke="#4a9a3a" stroke-width="1.2"/></g>`;
+        }
+        /* 多葉核：4 葉以細染色質絲相連 */
+        const lobes = [[wx - 28, wy + 10, 11, 9, -20], [wx - 12, wy - 6, 12, 9.5, 10], [wx + 6, wy - 4, 11.5, 9, -15], [wx + 20, wy + 10, 11, 9.5, 25]];
+        body += `<path d="M${lobes[0][0]},${lobes[0][1]} L${lobes[1][0]},${lobes[1][1]} L${lobes[2][0]},${lobes[2][1]} L${lobes[3][0]},${lobes[3][1]}" stroke="#6a7fd6" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`;
+        lobes.forEach(([x, y, rx, ry, rot]) => { body += `<g transform="rotate(${rot} ${x} ${y})"><ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#${u}n)" stroke="#5468c4" stroke-width="2.2"/>${M ? '' : `<circle cx="${x - 3}" cy="${y - 2}" r="1.5" fill="#7c8fe0"/><circle cx="${x + 4}" cy="${y + 2}" r="1.3" fill="#7c8fe0"/><circle cx="${x + 1}" cy="${y - 4}" r="1.1" fill="#4f60b8"/>`}</g>`; });
+        front += eyes(wx - 14, wy - 28, 26, 1.15, true, M);
+        co = [{ name: '多葉核', desc: '3～5 葉相連', tx: lobes[1][0], ty: lobes[1][1], side: 'L' }, { name: '顆粒', desc: '含分解酵素', tx: wx - 26, ty: wy - 22, side: 'L' }, { name: '細胞膜', desc: '邊緣皺褶、可變形', tx: wx - 48, ty: wy + 6, side: 'L' }, { name: '片狀偽足', desc: '前緣向前移動', tx: wx + 60, ty: wy + 14, side: 'R' }, { name: '吞噬小體', desc: '分解被吞的細菌', tx: wx + 30, ty: wy - 16, side: 'R' }, { name: '細菌', desc: '被吞噬的病原體', tx: wx + 68, ty: wy - 14, side: 'R' }];
+        scale = 1.15; break;
+      }
+      case 'oligodendrocyte': {
+        const axY = [96, 140, 184];
+        axY.forEach((y, i) => { body += `<path d="M196,${y} L268,${y}" stroke="#a88fd6" stroke-width="3.6" stroke-linecap="round"/>`; });
+        axY.forEach((y, i) => { const x = 206 + (i % 2) * 8; body += `<g><rect x="${x}" y="${y - 9}" width="${34}" height="18" rx="9" fill="#fff4cf" stroke="#d9b650" stroke-width="1.8"/><path d="M${x + 6},${y - 4} L${x + 28},${y - 4} M${x + 6},${y + 4} L${x + 28},${y + 4}" stroke="#e8cf86" stroke-width="1.1"/></g>`; });
+        axY.forEach((y, i) => { const x = 206 + (i % 2) * 8; body += `<path d="M146,${140 + (i - 1) * 8} C168,${140 + (i - 1) * 22} 184,${y} ${x + 4},${y}" fill="none" stroke="#b79be0" stroke-width="3.6" stroke-linecap="round"/>`; });
+        body += `<path d="M118,128 l-14,-14 M116,150 l-16,10 M126,118 l-4,-16" stroke="#b79be0" stroke-width="3" stroke-linecap="round"/>`;
+        body += `<circle cx="128" cy="140" r="21" fill="${FILL.lc}" stroke="#8d6fc7" stroke-width="2.8"/>` + nucleus(128, 141, 12, u, false, true, M);
+        if (!M) body += pulse('M196,96 L268,96', 2.4, 3.4);
+        co = [{ name: '細胞本體', desc: '含細胞核', tx: 116, ty: 148, side: 'L' }, { name: '突起', desc: '伸向多條軸突', tx: 170, ty: 128, side: 'L' }, { name: '髓鞘', desc: '包覆軸突', tx: 224, ty: 140, side: 'R' }, { name: '軸突', desc: '傳導神經衝動', tx: 262, ty: 96, side: 'R' }, { name: '所在位置', desc: '腦與脊髓', tx: 258, ty: 184, side: 'R' }];
+        scale = 1.0; break;
+      }
+      case 'microglia': {
+        const arms = [[0.1, 54], [0.9, 48], [1.7, 52], [2.5, 46], [3.3, 54], [4.1, 48], [4.9, 52]];
+        arms.forEach(([a, l], i) => { const x1 = cx + Math.cos(a) * 12, y1 = cy + Math.sin(a) * 12, x2 = cx + Math.cos(a) * l, y2 = cy + Math.sin(a) * l; body += `<path d="M${n1(x1)},${n1(y1)} L${n1(x2)},${n1(y2)}" stroke="#58b5a4" stroke-width="3.6" stroke-linecap="round"/>` + `<path d="M${n1(x2)},${n1(y2)} l${n1(Math.cos(a + 0.6) * 12)},${n1(Math.sin(a + 0.6) * 12)} M${n1(x2)},${n1(y2)} l${n1(Math.cos(a - 0.6) * 12)},${n1(Math.sin(a - 0.6) * 12)}" stroke="#58b5a4" stroke-width="2.4" stroke-linecap="round"/>`; });
+        if (!M) body += dots([[62, 18], [66, 8], [-64, -30], [-58, -40]], 3.4, '#b88a58', cx, cy) + `<circle cx="${cx + 68}" cy="${cy - 6}" r="7" fill="#d9c0a0" stroke="#b88a58" stroke-width="1.6" stroke-dasharray="3 2"/>`;
+        body += `<circle cx="${cx}" cy="${cy}" r="17" fill="url(#${u}ar)" stroke="#2f8f83" stroke-width="2.8"/>` + nucleus(cx, cy + 1, 10, u, false, true, M);
+        co = [{ name: '細胞本體', desc: '體積小', tx: cx - 12, ty: cy + 8, side: 'L' }, { name: '細長突起', desc: '不斷監視環境', tx: cx - 46, ty: cy - 20, side: 'L' }, { name: '吞噬碎屑', desc: '清除廢物與病原體', tx: cx + 68, ty: cy - 6, side: 'R' }, { name: '所在位置', desc: '腦與脊髓', tx: cx + 40, ty: cy + 36, side: 'R' }];
+        scale = 1.0; break;
+      }
+      case 'schwann': {
+        body += `<path d="M96,140 L264,140" stroke="#a88fd6" stroke-width="5" stroke-linecap="round"/>`;
+        body += `<g><rect x="128" y="112" width="104" height="56" rx="28" fill="#fff4cf" stroke="#d9b650" stroke-width="2.4"/>`;
+        if (!M) body += `<path d="M142,122 L218,122 M142,158 L218,158 M140,128 L220,128 M140,152 L220,152" stroke="#e8cf86" stroke-width="1.4"/>`;
+        body += `</g><path d="M108,140 L128,140 M232,140 L252,140" stroke="#a88fd6" stroke-width="5" stroke-linecap="round"/><path d="M96,140 L264,140" stroke="#a88fd6" stroke-width="5" stroke-linecap="round" opacity=".0"/>`;
+        body += `<path d="M150,112 C150,92 210,92 210,112 C210,120 190,122 180,122 C170,122 150,120 150,112Z" fill="${FILL.lc}" stroke="#8d6fc7" stroke-width="2.6"/>` + nucE(180, 104, 20, 9, u, 0, M);
+        if (!M) body += `<path d="M96,140 L266,140" stroke="#a88fd6" stroke-width="2" stroke-dasharray="0.1 9" stroke-linecap="round" opacity="0"/>` + pulse('M96,140 L266,140', 2.6, 3.6);
+        co = [{ name: '許旺氏細胞', desc: '包覆周邊軸突', tx: 156, ty: 108, side: 'L' }, { name: '髓鞘', desc: '多層膜加速傳導', tx: 140, ty: 150, side: 'L' }, { name: '軸突', desc: '傳導神經衝動', tx: 252, ty: 140, side: 'R' }, { name: '蘭氏結', desc: '髓鞘之間的空隙', tx: 234, ty: 140, side: 'R' }, { name: '細胞核', desc: '位於髓鞘外側', tx: 190, ty: 102, side: 'R' }];
+        scale = 1.0; break;
+      }
       default: break;
     }
-    return { back, body, front, co, scale, mvb: sub === 'skeletal' || sub === 'cardiac' || sub === 'smooth' || sub === 'squamous' ? '92 76 176 124' : (sub === 'pyramidal' || sub === 'purkinje' || sub === 'columnar' || sub === 'ciliated' ? '100 40 160 220' : null) };
+    return { back, body, front, co, scale, mvb: sub === 'skeletal' || sub === 'cardiac' || sub === 'smooth' || sub === 'squamous' || sub === 'schwann' ? '92 84 176 112' : (sub === 'pyramidal' || sub === 'purkinje' || sub === 'columnar' || sub === 'ciliated' ? '100 40 160 220' : (sub === 'oligodendrocyte' ? '92 72 184 140' : null)) };
   }
 
   /* ---------- 組裝 ---------- */
-  const KIND_FN = { '變形蟲': amoeba, '草履蟲': paramecium, '植物細胞': plant, '動物細胞': animal, '藻類細胞': alga };
+  const KIND_FN = { '變形蟲': amoeba, '草履蟲': paramecium, '植物細胞': plant, '動物細胞': animal, '藻類細胞': alga, '古菌': archaeon, '真菌細胞': fungus, '真核細胞（未分化）': (st, u, o) => earlyEuk(u, o) };
   function highlightOf(branch, stage, kind) {
     if (branch === '原核細胞路線') return stage <= 1 || kind === '細菌（可運動型）' ? 'nucleoid' : null;
     if (branch === '真核細胞路線') return stage >= 2 ? 'nucleus' : null;
@@ -516,6 +656,9 @@ const CellArt = (function () {
     if (kind === '植物細胞') return 1.12;
     if (kind === '動物細胞') return [0, 0, 1.3, 1.22, 1.18][stage];
     if (kind === '藻類細胞') return 1.12;
+    if (kind === '古菌') return [0, 0, 1.28, 1.18, 1.1][stage];
+    if (kind === '真菌細胞') return [0, 0, 1.2, 1.2, 1.1][stage];
+    if (kind === '真核細胞（未分化）') return 1.3;
     return 1.15;
   }
   function render(kind, stage, branch, opts) {
@@ -538,6 +681,8 @@ const CellArt = (function () {
 <radialGradient id="${u}n" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#d4defc"/><stop offset="1" stop-color="#8b9fe6"/></radialGradient>
 <radialGradient id="${u}v" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cdeaf3"/></radialGradient>
 <radialGradient id="${u}p" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#f4fbdc"/><stop offset="1" stop-color="#cfe6a0"/></radialGradient>
+<radialGradient id="${u}ar" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#eafff8"/><stop offset=".55" stop-color="#a8e4d3"/><stop offset="1" stop-color="#6cc7b2"/></radialGradient>
+<radialGradient id="${u}wb" cx=".38" cy=".3" r=".9"><stop offset="0" stop-color="#fdfcff"/><stop offset=".6" stop-color="#e9e6f7"/><stop offset="1" stop-color="#c9c8e8"/></radialGradient>
 <radialGradient id="${u}pk" cx=".4" cy=".3" r=".95"><stop offset="0" stop-color="#fff2f1"/><stop offset=".55" stop-color="#f8bcc2"/><stop offset="1" stop-color="#ea93a0"/></radialGradient>
 <radialGradient id="${u}yl" cx=".4" cy=".3" r=".95"><stop offset="0" stop-color="#fffbe3"/><stop offset=".6" stop-color="#ffe9a3"/><stop offset="1" stop-color="#f3c95e"/></radialGradient>
 <radialGradient id="${u}rd" cx=".4" cy=".3" r=".95"><stop offset="0" stop-color="#ffe6e2"/><stop offset=".55" stop-color="#ff9f97"/><stop offset="1" stop-color="#e45a50"/></radialGradient>
@@ -559,7 +704,11 @@ const CellArt = (function () {
     '功能分化：胞器各司其職。粒線體（由內共生的細菌演變而來）供能，內質網運輸物質，高爾基體加工分泌，液泡儲存物質。',
     '成熟夥伴：構造完整、外形特化，能展現這類生物最典型的運動與攝食方式。'
   ];
+  const PRO_NOTE = [null, null, '細胞構造發展：原核細胞仍沒有細胞核，但構造更精細，並開始朝細菌域或古菌域特化。', '功能分化：原核生物靠鞭毛、菌毛與細胞表面構造，適應不同環境、尋找養分。', '成熟夥伴：構造與運動方式都已特化完成。'];
   const KIND_NOTE = {
+    '古菌': '古菌：沒有細胞核，但細胞膜脂質為醚鍵、DNA 與組織蛋白結合，常見於高溫、高鹽、無氧等極端環境；與真核生物的親緣比與細菌近。',
+    '真菌細胞': '真菌（酵母菌）：細胞壁含幾丁質，是異營生物，以出芽生殖增殖。',
+    '真核細胞（未分化）': '',
     '變形蟲': '變形蟲：靠偽足流動與捕食，用食泡消化、伸縮泡排出多餘水分。',
     '草履蟲': '草履蟲：全身覆蓋纖毛擺動前進，口溝攝食，大核管日常、小核負責有性生殖。',
     '細菌（可運動型）': '細菌：維持原核構造，以鞭毛運動、菌毛附著，莢膜提供額外保護。',
@@ -567,6 +716,12 @@ const CellArt = (function () {
     '動物細胞': '動物細胞：沒有細胞壁與葉綠體，中心體參與細胞分裂，溶體負責分解。',
     '藻類細胞': '藻類細胞（衣藻型）：以鞭毛游動，杯狀葉綠體行光合作用，眼點感應光線。'
   };
-  const note = (kind, stage) => STAGE_NOTE[clamp(stage, 0, 4)] + (stage >= 4 && KIND_NOTE[kind] ? ' ' + KIND_NOTE[kind] : '');
+  const note = (kind, stage) => {
+    stage = clamp(stage, 0, 4);
+    if (stage <= 1) return STAGE_NOTE[stage];
+    if (kind === '古菌' || kind === '細菌（可運動型）') return PRO_NOTE[stage] + ' ' + KIND_NOTE[kind];
+    if (kind === '真核細胞（未分化）') return STAGE_NOTE[2] + ' 下一個岔路口要選擇「界」。';
+    return STAGE_NOTE[stage] + (stage >= 3 && KIND_NOTE[kind] ? ' ' + KIND_NOTE[kind] : '');
+  };
   return { render, mini, note, STAGE_NOTE, KIND_NOTE, HUMAN, HUMAN_COST, renderHuman, humanNote };
 })();

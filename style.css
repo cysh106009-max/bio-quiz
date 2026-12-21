@@ -211,3 +211,47 @@ html[data-anim="off"] .cil,html[data-anim="off"] .contract,html[data-anim="off"]
 .hm-txt small{color:#6f5638;font-size:12.5px;line-height:1.5}
 .exam-dialog h2{margin:0 0 6px}
 .branch-modal{z-index:9500}
+
+/* ===== 演化樹 ===== */
+.evo-tree svg{display:block;width:100%;height:auto;background:#fbf3df;border:1px solid #cfb07a;border-radius:10px}
+.tree-wait{animation:treeWait 1.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes treeWait{0%,100%{opacity:.25;transform:scale(1)}50%{opacity:1;transform:scale(1.25)}}
+html[data-anim="off"] .tree-wait{animation:none}
+.tree-legend{display:grid;gap:6px;margin-top:10px}
+.legend-item{display:flex;align-items:center;gap:10px;text-align:left;padding:7px 10px;border:1px solid #cfb07a;border-radius:10px;background:#fffaf0;color:#2b1d10;font:inherit;cursor:pointer}
+.legend-item.on{background:#f6e7bd;border-color:#8f6d22;box-shadow:inset 0 0 0 1px #c9a24a}
+.ldot{flex:0 0 24px;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px}
+.ltxt{display:flex;flex-direction:column;gap:1px}.ltxt b{font-family:var(--serif);font-size:14.5px}.ltxt small{color:#6f5638;font-size:12.5px;line-height:1.45}
+.hm-group{margin:10px 0 2px;padding:4px 10px;border-left:4px solid #8f6d22;background:#f1e2bd;font-family:var(--serif);font-weight:800;font-size:14px;color:#4b3417}
+.roster-pos label{display:block}.pos-text{line-height:1.6;color:#4b3417}
+
+/* ===== 手機／平板版面切換 ===== */
+.device-switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 4px}
+.device-switch .seg{padding:7px 14px;border:1px solid #b99a5f;border-radius:999px;background:#fbf3df;color:#3a2410;font:inherit;font-weight:700;cursor:pointer}
+.device-switch .seg.active{background:linear-gradient(180deg,#9a6a35,#7a4d24);color:#fff3d6;border-color:#4b2c12}
+
+/* ===== 平板模式（首頁可切換）：版面加寬、雙欄、字體與按鈕放大 ===== */
+html[data-device="tablet"] body{font-size:17px}
+html[data-device="tablet"] .app{max-width:1180px;padding-left:20px;padding-right:20px}
+html[data-device="tablet"] .head{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 18px;padding:16px 20px 0}
+html[data-device="tablet"] .head-stats{flex-direction:row;flex-wrap:wrap;gap:8px;margin-left:auto}
+html[data-device="tablet"] .head-stats .pill{flex:0 0 auto;font-size:15px;padding:8px 16px}
+html[data-device="tablet"] .app-tabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+html[data-device="tablet"] .app-tab{flex-direction:row;gap:10px;min-height:58px;font-size:16.5px;padding:8px 10px}
+html[data-device="tablet"] .app-tab .ti{font-size:24px}
+html[data-device="tablet"] .app-tab .tt{display:inline}
+html[data-device="tablet"] .buddy-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+html[data-device="tablet"] .buddy-home-grid>*:nth-child(3){grid-column:1/-1}
+html[data-device="tablet"] #buddyRoster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+html[data-device="tablet"] .tree-legend{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-device="tablet"] .layout{grid-template-columns:minmax(0,1.7fr) minmax(300px,.9fr);gap:20px}
+html[data-device="tablet"] .right{grid-template-columns:1fr;position:sticky;top:84px;max-height:calc(100vh - 100px);overflow:auto}
+html[data-device="tablet"] .question{font-size:21px;line-height:1.7}
+html[data-device="tablet"] .choice{font-size:17.5px;padding:14px 16px}
+html[data-device="tablet"] .actions{flex-direction:row;flex-wrap:wrap}
+html[data-device="tablet"] .actions .button{width:auto;min-width:150px}
+html[data-device="tablet"] .floating-buddy{width:68px;height:68px}
+html[data-device="tablet"] .human-dialog,html[data-device="tablet"] .exam-dialog{max-width:680px}
+html[data-device="tablet"] .hm-opt{padding:12px 14px}
+html[data-device="tablet"] .hm-prev{flex-basis:84px;width:84px;height:84px}
+.source-line{margin-top:10px;padding-top:6px;border-top:1px dashed #cfb07a;font-size:12.5px;line-height:1.5;color:#6f5638}

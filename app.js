@@ -13,7 +13,7 @@ try {
     if (Array.isArray(progress.customQuestions)) questions = questions.concat(progress.customQuestions);
   }
 } catch (e) { /* private browsing or malformed prior state: continue with embedded question bank */ }
-let current=(progress.currentQuestion===undefined||progress.currentQuestion===null||!Number.isFinite(Number(progress.currentQuestion)))?-1:Math.max(0,Math.min(Number(progress.currentQuestion),questions.length-1));if(!Array.isArray(progress.buddies)||!progress.buddies.length)progress.buddies=[{id:'buddy-1',name:'小藻',kind:'變形蟲',branch:'真核細胞路線',stage:0,motile:true}];if(!progress.activeBuddyId||!progress.buddies.some(b=>b.id===progress.activeBuddyId))progress.activeBuddyId=progress.buddies[0].id;if(!progress.buddyPosition||!Number.isFinite(progress.buddyPosition.x)||!Number.isFinite(progress.buddyPosition.y))progress.buddyPosition={x:innerWidth-62,y:innerHeight-72};
+let current=(progress.currentQuestion===undefined||progress.currentQuestion===null||!Number.isFinite(Number(progress.currentQuestion)))?-1:Math.max(0,Math.min(Number(progress.currentQuestion),questions.length-1));if(!Array.isArray(progress.buddies)||!progress.buddies.length)progress.buddies=[{id:'buddy-1',name:'小藻',kind:'',branch:'原核細胞路線',stage:0,motile:true}];if(!progress.activeBuddyId||!progress.buddies.some(b=>b.id===progress.activeBuddyId))progress.activeBuddyId=progress.buddies[0].id;if(!progress.buddyPosition||!Number.isFinite(progress.buddyPosition.x)||!Number.isFinite(progress.buddyPosition.y))progress.buddyPosition={x:innerWidth-62,y:innerHeight-72};
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const idOf = q => String(q._id || ('q-' + q.number));
 const lettersOf = q => Object.keys(q.options || {}).sort();
@@ -79,6 +79,11 @@ function renderPassage(q){
   const captions=!real&&Array.isArray(p.figures)?`<div class="figure-caption"><b>原始圖說：</b>${p.figures.map(x=>esc(x)).join('<br>')}</div>`:'';
   return `<details class="passage" open><summary>共同題組｜本組題目共用以下資料</summary><div class="passage-body">${esc(p.text)}${dataTable}${visual}${captions}</div></details>`;
 }
+function sourceOf(q){
+  if(/^q-\d+$/.test(String(q._id||'')))return `${BANK.exam}（檔案：${BANK.source_file}）`;
+  return `${q.source||q.source_exam||'匯入題庫'}（自訂匯入）`;
+}
+const sourceLine=q=>`<div class="source-line">📖 出處：${esc(sourceOf(q))}</div>`;
 function figureHTML(key){
   const a=typeof FIGURES!=='undefined'&&FIGURES[key];if(!a)return '';
   return `<div class="fig-wrap">${a.map(f=>`<figure class="fig"><img class="fig-img" src="${f.src}" width="${f.w}" height="${f.h}" alt="${esc(f.caption)}" loading="lazy"><figcaption>${esc(f.caption)}</figcaption></figure>`).join('')}<div class="small">點圖片可放大查看。</div></div>`;
@@ -121,7 +126,7 @@ function quizHTMLInner(i,mode){
   else if(!retake)actions=`<button class="button" data-act="submit" ${dis}>送出答案</button><button class="button secondary" data-act="clear" ${dis}>清除選擇</button><button class="button secondary" data-act="next">下一題（隨機）</button>`;
   else if(fresh)actions=`<button class="button" data-act="submit" ${dis}>送出答案</button><button class="button secondary" data-act="clear" ${dis}>清除選擇</button><button class="button secondary" data-act="close">取消重練</button>`;
   else actions=`${Number(saved.score)<2?'<button class="button secondary" data-act="again">再試一次</button>':''}<button class="button" data-act="close">完成</button>`;
-  return `${head}${renderPassage(q)}<div class="question">${esc(q.stem||q.question||'')}</div>${figurePlaceholder(q)}<div class="hint">${multi?'選取所有你認為正確的選項':'選取一個答案'}，再按「送出答案」。題幹若為「何者錯誤／哪些不是」，請直接選出題目要求的選項；不反轉答案鍵。</div>${optionsHTML}<div class="actions">${actions}</div>${feedback}${mode==='test'?'':videoBlock(q)}`;
+  return `${head}${renderPassage(q)}<div class="question">${esc(q.stem||q.question||'')}</div>${figurePlaceholder(q)}<div class="hint">${multi?'選取所有你認為正確的選項':'選取一個答案'}，再按「送出答案」。題幹若為「何者錯誤／哪些不是」，請直接選出題目要求的選項；不反轉答案鍵。</div>${optionsHTML}<div class="actions">${actions}</div>${feedback}${mode==='test'?'':videoBlock(q)}${sourceLine(q)}`;
 }
 function renderQuestion(){
   const q=questions[current],id=idOf(q),saved=progress.answers[id];
@@ -183,64 +188,143 @@ function ensureWallet(){
 }
 function walletInfo(){ensureWallet();const earned=Number(progress.pointsEarned),spent=Number(progress.pointsSpent);return{earned,spent,balance:Math.max(0,Number((earned-spent).toFixed(1)))};}
 const HUMAN=CellArt.HUMAN,HCOST=CellArt.HUMAN_COST,EXAM_PASS=8,EXAM_N=5;
+/* 三域六界演化路徑：岔路口 1（階段 1→2）選「域」；岔路口 2（階段 2→3，真核域）選「界／型態」；岔路口 3（動物成熟後）可進入人類細胞支線 */
+const DOMAINS={bacteria:{name:'細菌域',king:'真細菌界',kind:'細菌（可運動型）'},archaea:{name:'古菌域',king:'古細菌界',kind:'古菌'},eukarya:{name:'真核域',king:null,kind:'真核細胞（未分化）'}};
+const TYPES={'變形蟲':{kingdom:'protista',king:'原生生物界',node:'AMO',show:'變形蟲'},'草履蟲':{kingdom:'protista',king:'原生生物界',node:'PAR',show:'草履蟲'},'藻類細胞':{kingdom:'protista',king:'原生生物界',node:'ALG',show:'衣藻（藻類）'},'真菌細胞':{kingdom:'fungi',king:'真菌界',node:'FUN',show:'酵母菌'},'植物細胞':{kingdom:'plantae',king:'植物界',node:'PLA',show:'植物細胞'},'動物細胞':{kingdom:'animalia',king:'動物界',node:'ANI',show:'動物細胞'}};
 const isHuman=b=>!!b&&b.line==='human'&&Number.isFinite(Number(b.hTier));
 const canEnterHuman=b=>b.kind==='動物細胞'&&(Number(b.stage)||0)>=4&&!isHuman(b);
 const humanSub=b=>HUMAN[b.hTier].subs.find(x=>x.id===b.hSub)||HUMAN[b.hTier].subs[0];
+const stageOf=b=>Math.max(0,Math.min(4,Number(b.stage)||0));
+function autoBranch(b){const st=stageOf(b);if(st<=1||b.domain==='bacteria'||b.domain==='archaea')return '原核細胞路線';if(st===2||!b.kingdom)return '真核細胞路線';return (b.kind==='植物細胞'||b.kind==='藻類細胞')?'葉綠體共生主題':'粒線體共生主題';}
+/* 整理夥伴資料：舊版存檔沒有 domain／kingdom，依原本的類型推回路徑 */
+function migrateBuddy(b){
+  const st=stageOf(b);
+  if(st<2){delete b.domain;delete b.kingdom;delete b.line;delete b.hTier;delete b.hSub;b.kind='';b.branch='原核細胞路線';return;}
+  if(!b.domain)b.domain=(b.kind==='細菌（可運動型）')?'bacteria':(b.kind==='古菌')?'archaea':'eukarya';
+  if(b.domain==='bacteria'){b.kind='細菌（可運動型）';delete b.kingdom;}
+  else if(b.domain==='archaea'){b.kind='古菌';delete b.kingdom;}
+  else{
+    if(!b.kingdom&&TYPES[b.kind])b.kingdom=TYPES[b.kind].kingdom;
+    if(st>=3&&!TYPES[b.kind]){b.kind='變形蟲';b.kingdom='protista';}
+    if(!b.kingdom)b.kind='真核細胞（未分化）';
+  }
+  if(isHuman(b)){b.domain='eukarya';b.kind='動物細胞';b.kingdom='animalia';b.stage=4;}
+  b.branch=autoBranch(b);
+}
+/* 實際用來畫圖的類型：階段 2 的真核細胞尚未分「界」，畫成原始真核細胞 */
+function effKind(b){const st=stageOf(b);if(st<2)return b.kind||'';if(b.domain==='bacteria')return '細菌（可運動型）';if(b.domain==='archaea')return '古菌';if(isHuman(b))return '動物細胞';if(!b.kingdom||st===2)return '真核細胞（未分化）';return b.kind;}
+function nodeOf(b){const st=stageOf(b);if(st===0)return 'R0';if(st===1)return 'S1';if(isHuman(b))return 'H'+b.hTier;if(b.domain==='bacteria')return 'B'+st;if(b.domain==='archaea')return 'A'+st;if(!b.kingdom||st===2)return 'E2';return (TYPES[b.kind]||TYPES['變形蟲']).node+st;}
+function pendingFork(b){const st=stageOf(b);if(isHuman(b))return null;if(st===1)return 'S1';if(st===2&&b.domain==='eukarya'&&!b.kingdom)return 'E2';if(canEnterHuman(b))return 'ANI4';return null;}
 function spendPoints(cost){progress.pointsSpent=Number((progress.pointsSpent+cost).toFixed(1));}
 function evolveBuddy(id){
   const b=progress.buddies.find(x=>x.id===id);if(!b)return;
   const w=walletInfo();
   if(isHuman(b)){
-    const t=Number(b.hTier);if(t>=4)return toast('已是最終型態：中樞神經細胞。');
+    const t=Number(b.hTier);if(t>=4)return toast('已是最終型態：大腦皮質錐狀神經元。');
     const cost=HCOST[t+1];if(w.balance<cost)return toast(`可用分數不足：需要 ${cost} 分，目前只有 ${fmt(w.balance)} 分。`);
     return t===3?startExam(b.id):openHumanChooser(b.id,t+1);
   }
   if(canEnterHuman(b)){const cost=HCOST[0];if(w.balance<cost)return toast(`可用分數不足：需要 ${cost} 分，目前只有 ${fmt(w.balance)} 分。`);return openHumanChooser(b.id,0);}
-  const st=Number(b.stage)||0;
+  const st=stageOf(b);
   if(st>=4)return toast(`${b.name||'夥伴'}已經是成熟夥伴。`);
   const cost=EVOLVE_COST[st];
   if(w.balance<cost)return toast(`可用分數不足：需要 ${cost} 分，目前只有 ${fmt(w.balance)} 分。`);
-  spendPoints(cost);b.stage=st+1;save();refreshBuddies();
+  if(st===1)return openDomainFork(b.id);
+  if(st===2&&b.domain==='eukarya'&&!b.kingdom)return openKingdomFork(b.id);
+  spendPoints(cost);b.stage=st+1;migrateBuddy(b);save();refreshBuddies();
   toast(`${b.name||'夥伴'}進化為「${STAGES[b.stage]}」，消耗 ${cost} 分，剩餘 ${fmt(walletInfo().balance)} 分。`);
 }
 function evolveLabel(b){
   const bal=walletInfo().balance;
   if(isHuman(b)){
-    const t=Number(b.hTier);if(t>=4)return{text:'已是最終型態：中樞神經細胞',disabled:true};
+    const t=Number(b.hTier);if(t>=4)return{text:'已是最終型態：大腦皮質錐狀神經元',disabled:true};
     const cost=HCOST[t+1],ok=bal>=cost;
-    return{text:ok?(t===3?`挑戰中樞神經測驗（消耗 ${cost} 分）`:`進化為${HUMAN[t+1].name}（消耗 ${cost} 分）`):`分數不足（需 ${cost} 分）`,disabled:!ok};
+    return{text:ok?(t===3?`挑戰特殊測驗：大腦皮質錐狀神經元（消耗 ${cost} 分）`:`進化為${HUMAN[t+1].name}（消耗 ${cost} 分）`):`分數不足（需 ${cost} 分）`,disabled:!ok};
   }
-  if(canEnterHuman(b)){const cost=HCOST[0],ok=bal>=cost;return{text:ok?`進入人類細胞分支（消耗 ${cost} 分）`:`分數不足（需 ${cost} 分）`,disabled:!ok};}
-  const st=Number(b.stage)||0;if(st>=4)return{text:'已是成熟夥伴',disabled:true};
+  if(canEnterHuman(b)){const cost=HCOST[0],ok=bal>=cost;return{text:ok?`前往岔路口 3：進入人類細胞分支（消耗 ${cost} 分）`:`分數不足（需 ${cost} 分）`,disabled:!ok};}
+  const st=stageOf(b);if(st>=4)return{text:'已是成熟夥伴',disabled:true};
   const cost=EVOLVE_COST[st],ok=bal>=cost;
-  return{text:ok?`進化（消耗 ${cost} 分）`:`分數不足（需 ${cost} 分）`,disabled:!ok};
+  if(!ok)return{text:`分數不足（需 ${cost} 分）`,disabled:true};
+  if(st===1)return{text:`前往岔路口 1：選擇「域」（消耗 ${cost} 分）`,disabled:false};
+  if(st===2&&b.domain==='eukarya'&&!b.kingdom)return{text:`前往岔路口 2：選擇「界」（消耗 ${cost} 分）`,disabled:false};
+  return{text:`進化（消耗 ${cost} 分）`,disabled:false};
 }
-const buddyStatus=b=>isHuman(b)?`人類細胞・${HUMAN[b.hTier].name}（${humanSub(b).name}）`:STAGES[Number(b.stage)||0];
-const buddyArtHTML=b=>isHuman(b)?CellArt.renderHuman(b.hTier,b.hSub):CellArt.render(b.kind,Number(b.stage)||0,b.branch);
-const buddyArtKey=b=>isHuman(b)?['h',b.hTier,b.hSub].join('|'):[b.kind,Number(b.stage)||0,b.branch].join('|');
-const buddyMiniHTML=b=>isHuman(b)?CellArt.mini(b.kind,4,b.branch,{tier:b.hTier,sub:b.hSub}):CellArt.mini(b.kind,Number(b.stage)||0,b.branch);
-const buddyNote=b=>isHuman(b)?CellArt.humanNote(b.hTier,b.hSub):CellArt.note(b.kind,Number(b.stage)||0)+(canEnterHuman(b)?' 動物細胞成熟後，可以進入「人類細胞分支」繼續演化。':'');
+function buddyStatus(b){
+  if(isHuman(b))return `人類細胞・${HUMAN[b.hTier].name}（${humanSub(b).name}）`;
+  const st=stageOf(b),sn=STAGES[st];
+  if(st<2)return sn;
+  if(b.domain==='bacteria')return '細菌域・'+sn;
+  if(b.domain==='archaea')return '古菌域・'+sn;
+  if(st===2||!b.kingdom)return '真核域・'+sn;
+  const t=TYPES[b.kind]||TYPES['變形蟲'];return `真核域・${t.king}・${t.show}・${sn}`;
+}
+function buddyPath(b){
+  const st=stageOf(b),p=['最原始原核細胞'];
+  if(st>=1)p.push('代謝適應');
+  if(st>=2){if(b.domain==='bacteria')p.push('細菌域（真細菌界）');else if(b.domain==='archaea')p.push('古菌域（古細菌界）');else p.push('真核域');}
+  if(b.domain==='eukarya'&&b.kingdom&&st>=3){const t=TYPES[b.kind]||TYPES['變形蟲'];p.push(t.king+'：'+t.show);}
+  if(isHuman(b))p.push('人類細胞支線（'+HUMAN[b.hTier].name+'）');
+  return p.join(' → ');
+}
+const buddyArtHTML=b=>isHuman(b)?CellArt.renderHuman(b.hTier,b.hSub):CellArt.render(effKind(b),stageOf(b),b.branch);
+const buddyArtKey=b=>isHuman(b)?['h',b.hTier,b.hSub].join('|'):[effKind(b),stageOf(b),b.branch].join('|');
+const buddyMiniHTML=b=>isHuman(b)?CellArt.mini('動物細胞',4,b.branch,{tier:b.hTier,sub:b.hSub}):CellArt.mini(effKind(b),stageOf(b),b.branch);
+function buddyNote(b){
+  if(isHuman(b))return CellArt.humanNote(b.hTier,b.hSub);
+  const st=stageOf(b);let t=CellArt.note(effKind(b),st);
+  if(st===1)t+=' 再進化時會遇到岔路口 1：選擇「域」。';
+  else if(st===4&&canEnterHuman(b))t+=' 動物細胞成熟後，可以進入「人類細胞分支」繼續演化。';
+  return t;
+}
+
+/* ---- 岔路口與選擇視窗 ---- */
+let chooserCb=null;
+function openChooser(title,desc,groups,cb){
+  chooserCb=cb;
+  document.getElementById('hmTitle').textContent=title;document.getElementById('hmDesc').textContent=desc;
+  document.getElementById('hmList').innerHTML=groups.map(g=>(g.label?`<div class="hm-group">${esc(g.label)}</div>`:'')+g.opts.map(o=>`<button type="button" class="hm-opt" data-key="${esc(o.key)}"><span class="hm-prev">${o.prev}</span><span class="hm-txt"><b>${esc(o.name)}</b><small>${esc(o.note)}</small></span></button>`).join('')).join('');
+  document.getElementById('humanModal').classList.remove('hidden');applyAnim();
+}
+document.getElementById('hmList').addEventListener('click',e=>{const o=e.target.closest('.hm-opt');if(!o||!chooserCb)return;const cb=chooserCb;chooserCb=null;document.getElementById('humanModal').classList.add('hidden');cb(o.dataset.key);});
+document.getElementById('hmCancel').onclick=()=>{chooserCb=null;document.getElementById('humanModal').classList.add('hidden');};
+document.getElementById('humanModal').onclick=e=>{if(e.target.id==='humanModal'){chooserCb=null;e.currentTarget.classList.add('hidden');}};
+function afterEvolve(b,text){migrateBuddy(b);save();refreshBuddies();toast(text);}
+
+function openDomainFork(id){
+  const cost=EVOLVE_COST[1];
+  openChooser('岔路口 1｜選擇演化的「域」',`三域系統把生物分成細菌域、古菌域與真核域。本次消耗 ${cost} 分；選擇後不能回頭，除非按「重新演化」。`,[{opts:[
+    {key:'bacteria',name:'細菌域（真細菌界）',note:'細胞壁含肽聚糖、環狀 DNA；分布最廣，如大腸桿菌、藍菌。',prev:CellArt.mini('細菌（可運動型）',2,null)},
+    {key:'archaea',name:'古菌域（古細菌界）',note:'細胞膜脂質為醚鍵，DNA 與組織蛋白結合；常見於高溫、高鹽、無氧等極端環境，與真核生物親緣較近。',prev:CellArt.mini('古菌',2,null)},
+    {key:'eukarya',name:'真核域',note:'DNA 被核膜包起來、有膜狀胞器。之後還有岔路口 2，要再選擇「界」（原生生物、真菌、植物、動物）。',prev:CellArt.mini('真核細胞（未分化）',2,null)}]}],
+    key=>{const b=progress.buddies.find(x=>x.id===id);if(!b)return;if(walletInfo().balance<cost)return toast(`可用分數不足：需要 ${cost} 分。`);
+      spendPoints(cost);b.domain=key;b.kind=DOMAINS[key].kind;b.stage=2;
+      afterEvolve(b,`${b.name||'夥伴'}選擇了「${DOMAINS[key].name}」，消耗 ${cost} 分，剩餘 ${fmt(walletInfo().balance)} 分。`);});
+}
+function openKingdomFork(id){
+  const cost=EVOLVE_COST[2],opt=(k,note)=>({key:k,name:TYPES[k].show,note,prev:CellArt.mini(k,3,null)});
+  openChooser('岔路口 2｜選擇「界」與型態',`真核域分成原生生物界、真菌界、植物界與動物界（六界系統）。本次消耗 ${cost} 分；選擇後不能回頭，除非按「重新演化」。`,[
+    {label:'原生生物界（單細胞真核生物，三種型態）',opts:[opt('變形蟲','靠偽足流動與捕食，用食泡消化、伸縮泡排水。'),opt('草履蟲','全身覆蓋纖毛，擺動前進，口溝攝食。'),opt('藻類細胞','衣藻型：有鞭毛與杯狀葉綠體，能行光合作用。')]},
+    {label:'真菌界',opts:[opt('真菌細胞','酵母菌：細胞壁含幾丁質，異營，以出芽生殖增殖。')]},
+    {label:'植物界',opts:[opt('植物細胞','有細胞壁、中央大液泡與葉綠體，行光合作用。')]},
+    {label:'動物界',opts:[opt('動物細胞','沒有細胞壁與葉綠體；成熟後可進入人類細胞分支。')]}],
+    key=>{const b=progress.buddies.find(x=>x.id===id);if(!b||!TYPES[key])return;if(walletInfo().balance<cost)return toast(`可用分數不足：需要 ${cost} 分。`);
+      spendPoints(cost);b.kind=key;b.kingdom=TYPES[key].kingdom;b.stage=3;
+      afterEvolve(b,`${b.name||'夥伴'}選擇了「${TYPES[key].king}・${TYPES[key].show}」，消耗 ${cost} 分，剩餘 ${fmt(walletInfo().balance)} 分。`);});
+}
 
 /* ---- 人類細胞分支：選擇細胞種類 ---- */
 function openHumanChooser(buddyId,tier){
-  const b=progress.buddies.find(x=>x.id===buddyId);if(!b)return;
-  const T=HUMAN[tier],cost=HCOST[tier],m=document.getElementById('humanModal');
-  m.dataset.buddy=buddyId;m.dataset.tier=tier;
-  document.getElementById('hmTitle').textContent=(tier===0?'進入人類細胞分支｜':'')+'選擇「'+T.name+'」的種類';
-  document.getElementById('hmDesc').textContent=T.desc+' 本次消耗 '+cost+' 分；順序為：上皮 → 結締 → 肌肉 → 神經 → 中樞神經（大致分類，每種組織內還有許多不同細胞）。';
-  document.getElementById('hmList').innerHTML=T.subs.map(x=>`<button type="button" class="hm-opt" data-sub="${x.id}"><span class="hm-prev">${CellArt.mini('動物細胞',4,null,{tier,sub:x.id})}</span><span class="hm-txt"><b>${esc(x.name)}</b><small>${esc(x.note)}</small></span></button>`).join('');
-  m.classList.remove('hidden');applyAnim();
+  const T=HUMAN[tier],cost=HCOST[tier];
+  openChooser((tier===0?'岔路口 3｜進入人類細胞分支：':'')+'選擇「'+T.name+'」的種類',T.desc+' 本次消耗 '+cost+' 分；順序為：上皮 → 結締 → 肌肉 → 神經 → 中樞神經（大致分類，每種組織內還有許多不同細胞）。',
+    [{opts:T.subs.map(x=>({key:x.id,name:x.name,note:x.note,prev:CellArt.mini('動物細胞',4,null,{tier,sub:x.id})}))}],
+    sub=>confirmHuman(buddyId,tier,sub));
 }
 function confirmHuman(buddyId,tier,sub){
   const b=progress.buddies.find(x=>x.id===buddyId);if(!b)return;
   const cost=HCOST[tier];if(walletInfo().balance<cost)return toast(`可用分數不足：需要 ${cost} 分。`);
-  spendPoints(cost);b.line='human';b.hTier=tier;b.hSub=sub;b.stage=4;save();refreshBuddies();
-  document.getElementById('humanModal').classList.add('hidden');
-  toast(`${b.name||'夥伴'}進化為「${HUMAN[tier].subs.find(x=>x.id===sub).name}」，消耗 ${cost} 分，剩餘 ${fmt(walletInfo().balance)} 分。`);
+  spendPoints(cost);b.line='human';b.hTier=tier;b.hSub=sub;b.stage=4;
+  afterEvolve(b,`${b.name||'夥伴'}進化為「${HUMAN[tier].subs.find(x=>x.id===sub).name}」，消耗 ${cost} 分，剩餘 ${fmt(walletInfo().balance)} 分。`);
 }
-document.getElementById('hmList').addEventListener('click',e=>{const o=e.target.closest('.hm-opt');if(!o)return;const m=document.getElementById('humanModal');confirmHuman(m.dataset.buddy,Number(m.dataset.tier),o.dataset.sub);});
-document.getElementById('hmCancel').onclick=()=>document.getElementById('humanModal').classList.add('hidden');
-document.getElementById('humanModal').onclick=e=>{if(e.target.id==='humanModal')e.currentTarget.classList.add('hidden');};
 
 /* ---- 中樞神經細胞：特殊測試（從「神經與肌肉」「內分泌與激素」單元抽 5 題，滿分 10，需 8 分以上） ---- */
 function startExam(buddyId){
@@ -257,11 +341,11 @@ function renderExam(){
   if(exam.finished){
     const pass=exam.total>=Math.min(EXAM_PASS,max);exam.passed=pass;
     host.dataset.qi='-1';
-    host.innerHTML=`<h2>${pass?'🎉 測驗通過':'這次沒有通過'}</h2><p>你的得分：<b>${fmt(exam.total)}</b> / ${max} 分（通過標準：${Math.min(EXAM_PASS,max)} 分）。</p>`+(pass?`<p class="small">你可以進化為「中樞神經細胞」了，消耗 ${HCOST[4]} 分。</p><div class="actions"><button class="button" data-act="examgo">選擇中樞神經細胞種類</button></div>`:`<p class="small">沒關係，複習「神經與肌肉」「內分泌與激素」單元後可以再挑戰；再次挑戰會重新抽題，測驗不會消耗分數。</p><div class="actions"><button class="button" data-act="examretry">再挑戰一次</button><button class="button secondary" data-act="examexit">先離開</button></div>`);
+    host.innerHTML=`<h2>${pass?'🎉 測驗通過':'這次沒有通過'}</h2><p>你的得分：<b>${fmt(exam.total)}</b> / ${max} 分（通過標準：${Math.min(EXAM_PASS,max)} 分）。</p>`+(pass?`<p class="small">你可以進化為「大腦皮質錐狀神經元」了，消耗 ${HCOST[4]} 分。</p><div class="actions"><button class="button" data-act="examgo">進化為大腦皮質錐狀神經元</button></div>`:`<p class="small">沒關係，複習「神經與肌肉」「內分泌與激素」單元後可以再挑戰；再次挑戰會重新抽題，測驗不會消耗分數。</p><div class="actions"><button class="button" data-act="examretry">再挑戰一次</button><button class="button secondary" data-act="examexit">先離開</button></div>`);
     return;
   }
   const i=exam.qs[exam.pos];host.dataset.qi=i;host.dataset.mode='test';
-  host.innerHTML=`<h2>中樞神經細胞｜特殊測試</h2><div class="small">第 ${exam.pos+1}／${exam.qs.length} 題｜目前累計 ${fmt(exam.total)} 分（滿分 ${max}，${Math.min(EXAM_PASS,max)} 分通過）。測驗的得分不會計入剩餘分數。</div>`+quizHTML(i,'test')+`<div class="actions"><button class="button secondary" data-act="examexit">放棄測驗</button></div>`;
+  host.innerHTML=`<h2>大腦皮質錐狀神經元｜特殊測試</h2><div class="small">第 ${exam.pos+1}／${exam.qs.length} 題｜目前累計 ${fmt(exam.total)} 分（滿分 ${max}，${Math.min(EXAM_PASS,max)} 分通過）。測驗的得分不會計入剩餘分數。</div>`+quizHTML(i,'test')+`<div class="actions"><button class="button secondary" data-act="examexit">放棄測驗</button></div>`;
 }
 function submitExam(i){
   const q=questions[i],id=idOf(q),sel=selectedSet(q);if(!sel.size||exam.answers[id])return;
@@ -272,7 +356,7 @@ document.getElementById('examModal').addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
   if(act==='examexit'){document.getElementById('examModal').classList.add('hidden');exam=null;}
   else if(act==='examretry'){const id=exam.buddy;startExam(id);}
-  else if(act==='examgo'){const id=exam.buddy;document.getElementById('examModal').classList.add('hidden');exam=null;openHumanChooser(id,4);}
+  else if(act==='examgo'){const id=exam.buddy;document.getElementById('examModal').classList.add('hidden');exam=null;confirmHuman(id,4,'pyramidal');}
 });
 
 /* ---- 細胞動畫開關 ---- */
@@ -290,18 +374,37 @@ function updateBuddy(){
   const art=document.getElementById('cellArt'),key=buddyArtKey(b);
   if(art&&art.dataset.key!==key){art.dataset.key=key;art.innerHTML=buddyArtHTML(b);}
   const sn=document.getElementById('stageNote');if(sn)sn.textContent=buddyNote(b);
-  document.getElementById('buddyLabel').textContent=(b.name||'細胞夥伴')+'｜'+(isHuman(b)?buddyStatus(b):b.kind+' · '+STAGES[stage]);
+  document.getElementById('buddyLabel').textContent=(b.name||'細胞夥伴')+'｜'+buddyStatus(b);
   document.querySelectorAll('#cellStage .cell-dot').forEach((d,i)=>d.classList.toggle('on',i<=lvl));
   const box=document.getElementById('walletBox');
   if(box)box.innerHTML=`<div class="wallet-main"><span class="wallet-label">🪙 剩餘分數</span><b class="wallet-num">${fmt(w.balance)}</b></div><div class="wallet-sub">累積獲得 ${fmt(w.earned)} 分　−　已消耗 ${fmt(w.spent)} 分</div>`;
   const ev=document.getElementById('evolveActive');
   if(ev){const l=evolveLabel(b);ev.textContent=l.disabled?l.text:`讓「${b.name||'夥伴'}」${l.text}`;ev.disabled=l.disabled;}
   const note=document.getElementById('evoNote');
-  if(note)note.textContent=isHuman(b)?'人類細胞分支：'+HUMAN.map((t,i)=>`${t.name} ${HCOST[i]} 分`).join(' → ')+'。到「中樞神經細胞」前需通過特殊測驗。':'演化分支：'+b.branch+'。答題得分會累積成可用分數；進化消耗：'+EVOLVE_COST.map((c,i)=>`第 ${i+2} 階 ${c} 分`).join('、')+(b.kind==='動物細胞'?`；成熟後可進入人類細胞分支（${HCOST[0]} 分起）`:'')+'。';
+  if(note)note.textContent=isHuman(b)?'人類細胞分支：'+HUMAN.map((t,i)=>`${t.name} ${HCOST[i]} 分`).join(' → ')+'。到最後一級「大腦皮質錐狀神經元」前需通過特殊測驗。':'演化路徑：'+buddyPath(b)+'。進化消耗：'+EVOLVE_COST.map((c,i)=>`第 ${i+2} 階 ${c} 分`).join('、')+'；岔路口需要你自己選擇方向。';
   const pill=document.getElementById('walletPill');if(pill)pill.textContent=fmt(w.balance);
   document.getElementById('total').textContent=score.toFixed(score%1?1:0);document.getElementById('streak').textContent=Number(progress.streak)||0;
 }
-function refreshBuddies(){updateBuddy();renderBuddyRoster();syncFloatingBuddy();applyAnim();}
+const TREE_COLORS=['#e0564f','#3f8fd6','#3fae6a','#e0a020','#9a62d0'];
+function renderTree(){
+  const host=document.getElementById('evoTree');if(!host)return;
+  const ab=progress.buddies.find(x=>x.id===progress.activeBuddyId)||progress.buddies[0];
+  host.innerHTML=EvoTree.render({markers:progress.buddies.map((b,i)=>({id:b.id,num:i+1,color:TREE_COLORS[i%5],node:nodeOf(b),active:b===ab,name:(b.name||'夥伴 '+(i+1))+'：'+buddyStatus(b)})),waiting:progress.buddies.map(pendingFork).filter(Boolean),activeNode:ab?nodeOf(ab):null});
+  const lg=document.getElementById('treeLegend');
+  if(lg)lg.innerHTML=progress.buddies.map((b,i)=>`<button type="button" class="legend-item${b===ab?' on':''}" data-id="${esc(b.id)}"><span class="ldot" style="background:${TREE_COLORS[i%5]}">${i+1}</span><span class="ltxt"><b>${esc(b.name||'夥伴 '+(i+1))}</b><small>${esc(buddyStatus(b))}${pendingFork(b)?'　⚠ 在岔路口':''}</small></span></button>`).join('');
+}
+function selectBuddy(id){if(!progress.buddies.some(b=>b.id===id))return;progress.activeBuddyId=id;save();refreshBuddies();}
+document.getElementById('evoTree').addEventListener('click',e=>{const m=e.target.closest('.tmark');if(m)selectBuddy(m.dataset.bid);});
+document.getElementById('treeLegend').addEventListener('click',e=>{const m=e.target.closest('.legend-item');if(m)selectBuddy(m.dataset.id);});
+function refreshBuddies(){progress.buddies.forEach(migrateBuddy);updateBuddy();renderTree();renderBuddyRoster();syncFloatingBuddy();applyAnim();}
+
+/* ---- 手機／平板版面 ---- */
+function applyDevice(){
+  const d=progress.device||(window.innerWidth>=768?'tablet':'phone');
+  document.documentElement.dataset.device=d;
+  document.querySelectorAll('.device-switch [data-device]').forEach(x=>{const on=x.dataset.device===d;x.classList.toggle('active',on);x.setAttribute('aria-pressed',on?'true':'false');});
+}
+document.querySelector('.device-switch').addEventListener('click',e=>{const x=e.target.closest('[data-device]');if(!x)return;progress.device=x.dataset.device;save();applyDevice();toast(x.dataset.device==='tablet'?'已切換為平板模式。':'已切換為手機模式。');});
 
 /* ---- 蔡任圃老師教學影片 ---- */
 function linkList(links){return links.map(([t,u])=>`<a class="external" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b>${esc(t)}</b><small>蔡任圃老師教學影片／網頁 ↗</small></a>`).join('');}
@@ -345,16 +448,15 @@ function renderMistakes(){
   document.getElementById('mistakeCount').textContent=wrong.length;document.getElementById('mistakeSummary').textContent=wrong.length+' 題';
   host.innerHTML=items.length?items.map(({q,i,a})=>idOf(q)===retakeId
     ?`<article class="mistake-item retaking"><div class="quiz-host" data-qi="${i}" data-mode="retake">${quizHTML(i,'retake')}</div></article>`
-    :`<article class="mistake-item"><div class="topline"><span>${Number(a.score)>0?'部分得分':'未得分'}</span><span class="pill">${Number(a.score).toFixed(Number(a.score)%1?1:0)} / 2 分</span></div><h3>${esc(q.stem||q.question||'')}</h3><button class="button secondary retake-btn" data-id="${esc(idOf(q))}" type="button">重新作答</button>${videoBlock(q)}</article>`).join(''):'<div class="empty-state">目前沒有待重練題目。得分低於 2 分的題目會自動收錄。</div>';
+    :`<article class="mistake-item"><div class="topline"><span>${Number(a.score)>0?'部分得分':'未得分'}</span><span class="pill">${Number(a.score).toFixed(Number(a.score)%1?1:0)} / 2 分</span></div><h3>${esc(q.stem||q.question||'')}</h3><button class="button secondary retake-btn" data-id="${esc(idOf(q))}" type="button">重新作答</button>${videoBlock(q)}${sourceLine(q)}</article>`).join(''):'<div class="empty-state">目前沒有待重練題目。得分低於 2 分的題目會自動收錄。</div>';
 }
 function beginRetake(id){if(!questions.some(q=>idOf(q)===id))return;retakeId=id;retakeFresh=true;progress.selected[id]=[];save();renderAll();const el=document.querySelector('#mistakeList .retaking');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
-function renderBuddyRoster(){const host=document.getElementById('buddyRoster');if(!host)return;document.getElementById('addBuddyBtn').disabled=progress.buddies.length>=5;host.innerHTML=progress.buddies.map((b,i)=>`<article class="roster-item" data-buddy="${esc(b.id)}"><div><h3>${esc(b.name||'細胞夥伴 '+(i+1))}${progress.activeBuddyId===b.id?' <span class="pill">浮動夥伴</span>':''}</h3><div class="small">${esc(buddyStatus(b))}</div></div><div class="roster-actions"><button class="button secondary select-buddy" data-id="${esc(b.id)}" type="button">設為浮動夥伴</button>${progress.buddies.length>1?`<button class="button secondary remove-buddy" data-id="${esc(b.id)}" type="button">移除</button>`:''}</div><div class="roster-fields"><div><label>夥伴名稱</label><input type="text" data-field="name" value="${esc(b.name||'')}" maxlength="20"></div><div><label>細胞／生物類型</label><select data-field="kind" ${isHuman(b)?'disabled title="已進入人類細胞分支，無法更換類型；若要更換請按「重新演化」"':''}>${BUDDY_KINDS.map(x=>`<option ${x===b.kind?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label>演化分支</label><select data-field="branch">${BRANCHES.map(x=>`<option ${x===b.branch?'selected':''}>${esc(x)}</option>`).join('')}</select></div><div><label>${isHuman(b)?'人類細胞分支：'+esc(HUMAN[b.hTier].name)+'（'+(b.hTier+1)+'／5）':'階段：'+esc(STAGES[b.stage||0])+'（'+((b.stage||0)+1)+'／5）'}</label><button class="button evolve-buddy" data-id="${esc(b.id)}" type="button" ${evolveLabel(b).disabled?'disabled':''}>${evolveLabel(b).text}</button></div><div><label class="check-line"><input type="checkbox" data-field="motile" ${b.motile?'checked':''}> 自主運動</label><span class="small">關閉可拖曳</span></div><div><button class="button secondary re-evolve" data-id="${esc(b.id)}" type="button">重新演化／選分支</button></div></div></article>`).join('');}
+function renderBuddyRoster(){const host=document.getElementById('buddyRoster');if(!host)return;document.getElementById('addBuddyBtn').disabled=progress.buddies.length>=5;host.innerHTML=progress.buddies.map((b,i)=>`<article class="roster-item" data-buddy="${esc(b.id)}"><div><h3>${esc(b.name||'細胞夥伴 '+(i+1))}${progress.activeBuddyId===b.id?' <span class="pill">浮動夥伴</span>':''}</h3><div class="small">${esc(buddyStatus(b))}</div></div><div class="roster-actions"><button class="button secondary select-buddy" data-id="${esc(b.id)}" type="button">設為浮動夥伴</button>${progress.buddies.length>1?`<button class="button secondary remove-buddy" data-id="${esc(b.id)}" type="button">移除</button>`:''}</div><div class="roster-fields"><div><label>夥伴名稱</label><input type="text" data-field="name" value="${esc(b.name||'')}" maxlength="20"></div><div class="roster-pos"><label>演化位置</label><div class="small pos-text">${esc(buddyPath(b))}${pendingFork(b)?'　⚠ 目前在岔路口':''}</div></div><div><label>${isHuman(b)?'人類細胞分支：'+esc(HUMAN[b.hTier].name)+'（'+(b.hTier+1)+'／5）':'階段：'+esc(STAGES[b.stage||0])+'（'+((b.stage||0)+1)+'／5）'}</label><button class="button evolve-buddy" data-id="${esc(b.id)}" type="button" ${evolveLabel(b).disabled?'disabled':''}>${evolveLabel(b).text}</button></div><div><label class="check-line"><input type="checkbox" data-field="motile" ${b.motile?'checked':''}> 自主運動</label><span class="small">關閉可拖曳</span></div><div><button class="button secondary re-evolve" data-id="${esc(b.id)}" type="button">重新演化（回到原點）</button></div></div></article>`).join('');}
 function syncFloatingBuddy(){const el=document.getElementById('floatingBuddy'),b=progress.buddies.find(x=>x.id===progress.activeBuddyId)||progress.buddies[0];if(!b)return;el.dataset.motile=b.motile?'1':'0';el.classList.toggle('is-motile',!!b.motile);el.classList.toggle('is-static',!b.motile);el.title=(b.name||'細胞夥伴')+'｜點擊詢問';const p=progress.buddyPosition||{x:innerWidth-62,y:innerHeight-72},x=Math.max(4,Math.min(innerWidth-54,Number(p.x)||innerWidth-62)),y=Math.max(4,Math.min(innerHeight-54,Number(p.y)||innerHeight-72));el.style.left=x+'px';el.style.top=y+'px';const fc=el.querySelector('.float-cell'),fk=buddyArtKey(b);if(fc.dataset.key!==fk){fc.dataset.key=fk;fc.innerHTML=buddyMiniHTML(b);}}
 function persistBuddyField(el){const row=el.closest('.roster-item'),b=progress.buddies.find(x=>x.id===row?.dataset.buddy),f=el.dataset.field;if(!b||!f)return;b[f]=f==='motile'?el.checked:f==='stage'?Number(el.value):el.value;save();refreshBuddies();}
 function localBioHint(t){const text=t.toLowerCase(),hints=[['滲透|高張|質壁|水勢','水會透過選擇性通透膜朝水勢較低的一側淨移動。植物細胞在高張外液中失水，原生質體可與細胞壁分離形成質壁分離。'],['光合作用|葉綠體|光反應|卡爾文','光反應在類囊體膜產生 ATP、NADPH；碳固定反應利用它們固定 CO₂。請分清反應位置與物質／能量來源。'],['粒線體|呼吸作用|ATP|電子傳遞','糖解作用位於細胞質；真核細胞呼吸後續主要在粒線體。電子傳遞建立質子梯度，ATP 合成酶利用梯度合成 ATP。'],['減數分裂|有絲分裂|染色體|互換','有絲分裂通常維持染色體套數；減數分裂形成單套配子。同源染色體互換發生在減數分裂 I 前期。'],['孟德爾|等位基因|基因型|表現型|遺傳','先列親代基因型與配子，再推算子代。完全顯性等假設不成立時，表現型比例會改變。'],['演化|天擇|自然選擇|適存度','天擇作用於可遺傳表型差異；演化描述族群跨世代改變，不是個體因需要而改變。'],['生態系|能量|營養階層|食物鏈','能量沿營養階層流動並部分以熱散失；物質可循環。傳遞效率不是固定的 10%。'],['免疫|抗體|B細胞|T細胞','先天免疫通常快速且廣泛；適應性免疫具特異性與記憶，抗體由漿細胞分泌。']];const hit=hints.find(x=>new RegExp(x[0],'i').test(text));return (hit?'【離線學習提示】\n'+hit[1]:'【一般解題提示】\n本頁未連接 AI。先確認題目涉及的生物層級與已知條件；若附圖表，先讀座標、單位與對照組。')+'\n\n此為固定本機提示，並非 AI 生成解答；請查證教材。';}
-document.querySelectorAll('.app-tab').forEach(b=>b.addEventListener('click',()=>activatePage(b.dataset.page)));document.getElementById('mistakeList').addEventListener('click',e=>{const b=e.target.closest('.retake-btn');if(b)beginRetake(b.dataset.id);});document.getElementById('evolveActive').addEventListener('click',()=>evolveBuddy(progress.activeBuddyId));document.getElementById('addBuddyBtn').addEventListener('click',()=>{if(progress.buddies.length>=5)return toast('最多只能管理五位夥伴。');const id='buddy-'+Date.now();progress.buddies.push({id,name:'新夥伴 '+(progress.buddies.length+1),kind:'變形蟲',branch:BRANCHES[1],stage:0,motile:true});progress.activeBuddyId=id;save();refreshBuddies();});
-document.getElementById('buddyRoster').addEventListener('change',e=>persistBuddyField(e.target));document.getElementById('buddyRoster').addEventListener('click',e=>{const ev=e.target.closest('.evolve-buddy');if(ev){evolveBuddy(ev.dataset.id);return;}const c=e.target.closest('.select-buddy');if(c){progress.activeBuddyId=c.dataset.id;save();refreshBuddies();return;}const r=e.target.closest('.remove-buddy');if(r){progress.buddies=progress.buddies.filter(b=>b.id!==r.dataset.id);if(progress.activeBuddyId===r.dataset.id)progress.activeBuddyId=progress.buddies[0].id;save();refreshBuddies();return;}const v=e.target.closest('.re-evolve');if(v){const b=progress.buddies.find(x=>x.id===v.dataset.id),sel=document.getElementById('branchSelect');sel.innerHTML=BRANCHES.map(x=>`<option ${x===b.branch?'selected':''}>${esc(x)}</option>`).join('');document.getElementById('branchForm').dataset.id=b.id;document.getElementById('branchModal').classList.remove('hidden');}});
-document.getElementById('cancelBranch').onclick=()=>document.getElementById('branchModal').classList.add('hidden');document.getElementById('branchModal').onclick=e=>{if(e.target.id==='branchModal')e.currentTarget.classList.add('hidden')};document.getElementById('branchForm').onsubmit=e=>{e.preventDefault();const b=progress.buddies.find(x=>x.id===e.currentTarget.dataset.id);if(b){b.branch=document.getElementById('branchSelect').value;b.stage=0;delete b.line;delete b.hTier;delete b.hSub;save();refreshBuddies();}document.getElementById('branchModal').classList.add('hidden')};
+document.querySelectorAll('.app-tab').forEach(b=>b.addEventListener('click',()=>activatePage(b.dataset.page)));document.getElementById('mistakeList').addEventListener('click',e=>{const b=e.target.closest('.retake-btn');if(b)beginRetake(b.dataset.id);});document.getElementById('evolveActive').addEventListener('click',()=>evolveBuddy(progress.activeBuddyId));document.getElementById('addBuddyBtn').addEventListener('click',()=>{if(progress.buddies.length>=5)return toast('最多只能管理五位夥伴。');const id='buddy-'+Date.now();progress.buddies.push({id,name:'新夥伴 '+(progress.buddies.length+1),kind:'',branch:'原核細胞路線',stage:0,motile:true});progress.activeBuddyId=id;save();refreshBuddies();});
+document.getElementById('buddyRoster').addEventListener('change',e=>persistBuddyField(e.target));document.getElementById('buddyRoster').addEventListener('click',e=>{const ev=e.target.closest('.evolve-buddy');if(ev){evolveBuddy(ev.dataset.id);return;}const c=e.target.closest('.select-buddy');if(c){progress.activeBuddyId=c.dataset.id;save();refreshBuddies();return;}const r=e.target.closest('.remove-buddy');if(r){progress.buddies=progress.buddies.filter(b=>b.id!==r.dataset.id);if(progress.activeBuddyId===r.dataset.id)progress.activeBuddyId=progress.buddies[0].id;save();refreshBuddies();return;}const v=e.target.closest('.re-evolve');if(v){const b=progress.buddies.find(x=>x.id===v.dataset.id);if(b&&confirm('重新演化會讓「'+(b.name||'夥伴')+'」回到最原始的原核細胞，並清除目前的演化路徑（包含人類細胞分支）。已消耗的分數不會退還。確定嗎？')){b.stage=0;b.kind='';delete b.domain;delete b.kingdom;delete b.line;delete b.hTier;delete b.hSub;migrateBuddy(b);save();refreshBuddies();toast('已回到最原始的原核細胞，可以重新選擇演化方向。');}}});
 const floatEl=document.getElementById('floatingBuddy');let drag=null;floatEl.onpointerdown=e=>{if(floatEl.dataset.motile==='1')return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:parseFloat(floatEl.style.left),oy:parseFloat(floatEl.style.top),moved:false};floatEl.classList.add('is-dragging');floatEl.setPointerCapture(e.pointerId)};floatEl.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const x=Math.max(4,Math.min(innerWidth-54,drag.ox+e.clientX-drag.x)),y=Math.max(4,Math.min(innerHeight-54,drag.oy+e.clientY-drag.y));if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true;floatEl.style.left=x+'px';floatEl.style.top=y+'px';progress.buddyPosition={x,y}};floatEl.onpointerup=()=>{if(!drag)return;const moved=drag.moved;drag=null;floatEl.classList.remove('is-dragging');save();if(moved)floatEl.dataset.moved='1'};floatEl.onclick=()=>{if(floatEl.dataset.moved){delete floatEl.dataset.moved;return}activatePage('ai-page')};window.onresize=()=>{progress.buddyPosition={x:Math.min(innerWidth-54,progress.buddyPosition.x),y:Math.min(innerHeight-54,progress.buddyPosition.y)};syncFloatingBuddy();save()};let motionAt=Date.now()+2000;setInterval(()=>{const b=progress.buddies.find(x=>x.id===progress.activeBuddyId);if(!b?.motile||document.hidden||Date.now()<motionAt)return;const p=progress.buddyPosition;progress.buddyPosition={x:Math.max(4,Math.min(innerWidth-52,p.x+(Math.random()-.5)*150)),y:Math.max(4,Math.min(innerHeight-52,p.y+(Math.random()-.5)*120))};syncFloatingBuddy();save();motionAt=Date.now()+3500+Math.random()*2500},1000);
 document.getElementById('aiForm').onsubmit=e=>{e.preventDefault();const input=document.getElementById('aiInput'),t=input.value.trim();if(!t)return;const log=document.getElementById('chatLog'),u=document.createElement('div');u.className='chat-msg user';u.textContent=t;const h=document.createElement('div');h.className='chat-msg helper';h.textContent=localBioHint(t);log.append(u,h);log.scrollTop=log.scrollHeight;document.getElementById('webSearchLink').href='https://www.google.com/search?q='+encodeURIComponent(t+' 生物學');input.value=''};
 
@@ -394,6 +496,7 @@ document.getElementById('copyB64Btn').onclick=()=>{const b64=toBase64Utf8(bankJs
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(b64).then(ok,fail);else fail();};
 document.getElementById('resetBtn').onclick=()=>{if(confirm('確定清除目前作答選擇、得分、連續全對紀錄與剩餘分數？題庫與夥伴已進化的階段會保留。')){progress.answers={};progress.selected={};progress.streak=0;progress.pointsEarned=0;progress.pointsSpent=0;retakeId=null;retakeFresh=false;save();renderAll();toast('作答進度已重設。');}};
 if(current<0){current=pickRandom();progress.currentQuestion=current;}
+applyDevice();
 renderAll();
 renderUnitDirectory();
 activatePage(activePage,false);
