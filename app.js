@@ -25,10 +25,10 @@ const scoreOf = q => {
 const maxTotal = () => questions.length * 2;
 function save(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(progress)); }catch(e){ toast('瀏覽器儲存空間不足；本次進度可能無法保存。'); } }
 function toast(text){ const el=document.getElementById('toast'); el.textContent=text; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.add('hidden'),4500); }
-function keySets(q){ const arr=[q.answer,...(Array.isArray(q.alternative_answers)?q.alternative_answers:[])]; return arr.filter(Array.isArray).map(x=>new Set(x.map(String))); }
+function keySets(q){ const fx=progress.answerFixes&&progress.answerFixes[idOf(q)]; if(Array.isArray(fx)&&fx.length)return [new Set(fx.map(String))]; const arr=[q.answer,...(Array.isArray(q.alternative_answers)?q.alternative_answers:[])]; return arr.filter(Array.isArray).map(x=>new Set(x.map(String))); }
 function isMulti(q){ return keySets(q).some(s=>s.size>1); }
-let exam=null,useExam=false;
-const stores=()=>useExam&&exam?exam:progress;
+let exam=null,useExam=false,altStore=null;
+const stores=()=>useExam?(altStore||exam||progress):progress;
 function selectedSet(q){ return new Set((stores().selected[idOf(q)]||[]).map(String)); }
 function evaluate(q, selected){
   const keys=keySets(q); if(!keys.length) return 0;
@@ -106,9 +106,9 @@ function renderOptionsTable(q,answered){
   return `<div class="figure-box"><div class="figure-title">選項資料表（勾選左欄選項作答）</div><div class="table-wrap"><table class="data-table"><thead><tr><th class="select-cell" scope="col">選取</th>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 /* ---- 作答卡：練習頁（隨機挑題）與錯題頁（就地重練）共用 ---- */
-let retakeId=null,retakeFresh=false;
+let retakeId=null,retakeFresh=false,fixOpenId=null;
 const answeredCount=()=>questions.filter(q=>progress.answers[idOf(q)]).length;
-function quizHTML(i,mode){const prev=useExam;useExam=(mode==='test');try{return quizHTMLInner(i,mode);}finally{useExam=prev;}}
+function quizHTML(i,mode){const prev=useExam,pa=altStore;useExam=(mode==='test'||mode==='lookup');altStore=mode==='lookup'?LK:null;try{return quizHTMLInner(i,mode);}finally{useExam=prev;altStore=pa;}}
 function quizHTMLInner(i,mode){
   const q=questions[i],id=idOf(q),retake=mode==='retake';
   const fresh=retake&&retakeId===id&&retakeFresh;
@@ -118,15 +118,16 @@ function quizHTMLInner(i,mode){
   const optionsHTML=q.options_table?renderOptionsTable(q,!!saved):`<div class="choices">${keys.map(letter=>{const selected=chosen.has(letter),correct=keySets(q).some(s=>s.has(letter));let cls='choice'+(selected?' selected':'');if(saved&&correct)cls+=' correct';else if(saved&&selected&&!correct)cls+=' incorrect';return `<button type="button" class="${cls}" data-letter="${esc(letter)}" aria-pressed="${selected?'true':'false'}" ${saved?'disabled':''}><span class="letter">${esc(letter)}</span><span>${esc(opts[letter])}</span></button>`}).join('')}</div>`;
   const feedback=saved?`<div class="feedback ${saved.score===2?'ok':saved.score>0?'partial':'no'}"><b>${saved.score===2?'本題滿分':saved.score>0?'部分得分':'本題 0 分'}</b>　得分 ${Number(saved.score).toFixed(saved.score%1?1:0)} / 2<br><b>標準答案組合：</b>${esc(keysText(q)||'未提供')}${q.explanation?`<br><br><b>解析：</b>${esc(q.explanation)}`:''}${q.related_question?`<br><br><b>補充：</b>${esc(q.related_question)}`:''}</div>`:'';
   const typeText=q.question_type?` · ${esc(q.question_type)}`:'';
-  const done=answeredCount(),total=questions.length;
-  const head=mode==='test'?'':retake?`<div class="topline"><span>錯題重練</span><span>${label}${typeText}</span></div>`:`<div class="topline"><span>已作答 ${done}／${total} 題</span><span>${label}${typeText}</span></div><div class="progress"><div class="bar" style="width:${total?done/total*100:0}%"></div></div>`;
+  const RI=rangeIdx(),done=RI.filter(i=>progress.answers[idOf(questions[i])]).length,total=RI.length;
+  const head=(mode==='test'||mode==='lookup')?'':retake?`<div class="topline"><span>錯題重練</span><span>${label}${typeText}</span></div>`:`<div class="topline"><span>已作答 ${done}／${total} 題</span><span>${label}${typeText}</span></div><div class="progress"><div class="bar" style="width:${total?done/total*100:0}%"></div></div>`;
   const dis=saved||chosen.size===0?'disabled':'';
   let actions;
-  if(mode==='test')actions=saved?`<button class="button" data-act="next">${exam&&exam.pos>=exam.qs.length-1?'查看結果':'下一題'}</button>`:`<button class="button" data-act="submit" ${dis}>送出答案</button><button class="button secondary" data-act="clear" ${dis}>清除選擇</button>`;
+  if(mode==='lookup')actions=saved?`<button class="button secondary" data-act="lkagain">重新作答</button>`:`<button class="button" data-act="submit" ${dis}>送出答案</button><button class="button secondary" data-act="clear" ${dis}>清除選擇</button>`;
+  else if(mode==='test')actions=saved?`<button class="button" data-act="next">${exam&&exam.pos>=exam.qs.length-1?'查看結果':'下一題'}</button>`:`<button class="button" data-act="submit" ${dis}>送出答案</button><button class="button secondary" data-act="clear" ${dis}>清除選擇</button>`;
   else if(!retake)actions=`<button class="button" data-act="submit" ${dis}>送出答案</button><button class="button secondary" data-act="clear" ${dis}>清除選擇</button><button class="button secondary" data-act="next">下一題（隨機）</button>`;
   else if(fresh)actions=`<button class="button" data-act="submit" ${dis}>送出答案</button><button class="button secondary" data-act="clear" ${dis}>清除選擇</button><button class="button secondary" data-act="close">取消重練</button>`;
   else actions=`${Number(saved.score)<2?'<button class="button secondary" data-act="again">再試一次</button>':''}<button class="button" data-act="close">完成</button>`;
-  return `${head}${renderPassage(q)}<div class="question">${esc(q.stem||q.question||'')}</div>${figurePlaceholder(q)}<div class="hint">${multi?'選取所有你認為正確的選項':'選取一個答案'}，再按「送出答案」。題幹若為「何者錯誤／哪些不是」，請直接選出題目要求的選項；不反轉答案鍵。</div>${optionsHTML}<div class="actions">${actions}</div>${feedback}${mode==='test'?'':videoBlock(q)}${sourceLine(q)}`;
+  return `${head}${renderPassage(q)}<div class="question">${esc(q.stem||q.question||'')}</div>${figurePlaceholder(q)}<div class="hint">${multi?'選取所有你認為正確的選項':'選取一個答案'}，再按「送出答案」。題幹若為「何者錯誤／哪些不是」，請直接選出題目要求的選項；不反轉答案鍵。</div>${optionsHTML}<div class="actions">${actions}</div>${feedback}${mode==='lookup'&&saved?'<div class="small">題庫搜尋的作答不計分，也不會留下紀錄。</div>':''}${mode==='test'?'':videoBlock(q)}${sourceLine(q)}${mode==='test'?'':fixBox(q)}`;
 }
 function renderQuestion(){
   const q=questions[current],id=idOf(q),saved=progress.answers[id];
@@ -137,10 +138,11 @@ function renderQuestion(){
   document.getElementById('status').textContent=saved?'已提交':'未作答';
   document.getElementById('sum').textContent=totalScore();document.getElementById('sumMax').textContent=maxTotal();document.getElementById('maxTotal').textContent=maxTotal();
 }
-function afterChange(mode){if(mode==='test')renderExam();else{save();renderAll();}}
+function afterChange(mode){if(mode==='lookup')renderLookup();else if(mode==='test')renderExam();else{save();renderAll();}}
 function toggleChoice(i,letter,mode){const q=questions[i],id=idOf(q),s=selectedSet(q);if(s.has(letter))s.delete(letter);else s.add(letter);stores().selected[id]=[...s];afterChange(mode);}
 function toggleTableChoice(i,letter,on,mode){const q=questions[i],id=idOf(q),s=selectedSet(q);if(on)s.add(letter);else s.delete(letter);stores().selected[id]=[...s];afterChange(mode);}
 function submitAnswer(i,mode){
+  if(mode==='lookup')return submitLookup(i);
   if(mode==='test')return submitExam(i);
   const q=questions[i],id=idOf(q),sel=selectedSet(q);
   const allowed=mode==='retake'?(retakeId===id&&retakeFresh):!progress.answers[id];
@@ -153,7 +155,7 @@ function submitAnswer(i,mode){
 }
 /* 隨機挑題：優先抽還沒作答的題目；全部作答過才從全部題目抽；盡量不連抽同一題 */
 function pickRandom(){
-  const all=questions.map((q,i)=>i),fresh=all.filter(i=>!progress.answers[idOf(questions[i])]);
+  const all=rangeIdx(),fresh=all.filter(i=>!progress.answers[idOf(questions[i])]);
   let pool=fresh.length?fresh:all;if(pool.length>1)pool=pool.filter(i=>i!==current);
   return pool[Math.floor(Math.random()*pool.length)];
 }
@@ -161,7 +163,7 @@ function goRandom(){current=pickRandom();progress.currentQuestion=current;save()
 document.addEventListener('click',e=>{
   const host=e.target.closest('.quiz-host');if(!host)return;
   const i=Number(host.dataset.qi),mode=host.dataset.mode,q=questions[i];if(!q)return;
-  const prevUE=useExam;useExam=(mode==='test');
+  const prevUE=useExam,prevAlt=altStore;useExam=(mode==='test'||mode==='lookup');altStore=mode==='lookup'?LK:null;
   try{
     const ch=e.target.closest('.choice');
     if(ch&&host.contains(ch)){if(!ch.disabled)toggleChoice(i,ch.dataset.letter,mode);return;}
@@ -171,10 +173,15 @@ document.addEventListener('click',e=>{
     else if(a==='clear'){stores().selected[id]=[];afterChange(mode);}
     else if(a==='next'){if(mode==='test')examNext();else goRandom();}
     else if(a==='again'){retakeFresh=true;progress.selected[id]=[];save();renderAll();}
+    else if(a==='lkagain'){delete LK.answers[id];delete LK.selected[id];renderLookup();}
+    else if(a==='fixopen'){fixOpenId=id;fixRerender(mode);}
+    else if(a==='fixclose'){fixOpenId=null;fixRerender(mode);}
+    else if(a==='fixsave'){const L=[...host.querySelectorAll('.fix-cb:checked')].map(x=>x.value);if(!L.length)return toast('請至少勾選一個正確選項。');applyFix(q,L);fixOpenId=null;fixRerender(mode);}
+    else if(a==='fixreset'){applyFix(q,null);fixOpenId=null;fixRerender(mode);}
     else if(a==='close'){retakeId=null;retakeFresh=false;renderAll();}
-  }finally{useExam=prevUE;}
+  }finally{useExam=prevUE;altStore=prevAlt;}
 });
-document.addEventListener('change',e=>{const t=e.target.closest&&e.target.closest('.table-select');if(!t)return;const host=t.closest('.quiz-host');if(host){const prevUE=useExam;useExam=(host.dataset.mode==='test');try{toggleTableChoice(Number(host.dataset.qi),t.dataset.letter,t.checked,host.dataset.mode);}finally{useExam=prevUE;}}});
+document.addEventListener('change',e=>{const t=e.target.closest&&e.target.closest('.table-select');if(!t)return;const host=t.closest('.quiz-host');if(host){const prevUE=useExam,prevAlt=altStore,md=host.dataset.mode;useExam=(md==='test'||md==='lookup');altStore=md==='lookup'?LK:null;try{toggleTableChoice(Number(host.dataset.qi),t.dataset.letter,t.checked,md);}finally{useExam=prevUE;altStore=prevAlt;}}});
 function totalScore(){return Number(questions.reduce((sum,q)=>sum+scoreOf(q),0).toFixed(1));}
 const BUDDY_KINDS=['變形蟲','草履蟲','細菌（可運動型）','植物細胞','動物細胞','藻類細胞'],BRANCHES=['原核細胞路線','真核細胞路線','粒線體共生主題','葉綠體共生主題','藻類／植物細胞','纖毛蟲型夥伴','變形蟲型夥伴'],STAGES=['原始原核細胞','代謝適應','細胞構造發展','功能分化','成熟夥伴'];
 /* 分數錢包：答題獲得的分數累積成「可用分數」，進化夥伴時消耗。
@@ -416,7 +423,7 @@ function renderUnitDirectory(){
   const host=document.getElementById('unitDirectory');if(!host)return;
   host.innerHTML='<div class="score-title" style="margin-top:14px">蔡任圃老師影片（依單元）</div>'+UNITS.map(u=>`<details class="video-box"><summary>${esc(u.title)}<span class="small">　共 ${u.q.length} 題</span></summary>${linkList(u.links)}</details>`).join('')+linkList(TSAI_GENERAL);
 }
-function renderAll(){renderQuestion();renderMistakes();refreshBuddies();}
+function renderAll(){renderQuestion();renderMistakes();refreshBuddies();if(typeof renderBankList==='function')renderBankList();if(typeof renderRange==='function')renderRange();}
 function normalizeImported(data){
   const list=Array.isArray(data)?data:(data&&Array.isArray(data.questions)?data.questions:null);if(!list||!list.length)throw new Error('JSON 必須包含非空 questions 陣列或直接提供題目陣列。');
   const exam=(data&&data.exam)||'匯入題庫';
@@ -521,4 +528,230 @@ if (location.protocol === 'http:' || location.protocol === 'https:') {
     else if(e.target.id==='lbIn'){zoom=Math.min(5,zoom*1.4);apply();}
     else if(e.target.id==='lbOut'){zoom=Math.max(1,zoom/1.4);apply();}
   });
+})();
+
+
+/* ===================================================================
+   進度備份碼＋題庫搜尋（小幫手）。介面由程式動態建立，不需修改 index.html／style.css
+   =================================================================== */
+const LK={answers:{},selected:{}};let lkIndex=-1,lkTitle='';
+(function injectExtraStyle(){
+  const c=document.createElement('style');
+  c.textContent=`.lk-form{display:grid;gap:10px;margin-top:10px}.lk-form label,#backupCard label{display:block;font-weight:700;margin-bottom:4px}
+.lk-form input,#backupCard textarea,#backupCard input[type=file]{width:100%;box-sizing:border-box;padding:10px;border:1px solid #b99a5f;border-radius:8px;background:#fffaf0;color:#2b1d10;font:inherit}
+#backupCard textarea{min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.lk-head{margin:12px 0 6px;padding:8px 10px;background:#f1e2bd;border-left:4px solid #8f6d22;border-radius:6px;font-size:14px;line-height:1.5}
+#lkResult:empty{display:none}.lk-msg{margin-top:8px;font-size:13.5px;line-height:1.6}.lk-msg.err{color:#8c2f2f;font-weight:700}
+.lk-pick{display:block;width:100%;margin:6px 0 0;text-align:left}
+.fix-box{margin-top:10px}.fix-link{background:none;border:0;color:#8c2f2f;text-decoration:underline;font:inherit;font-size:13px;cursor:pointer;padding:6px 0}
+.fix-panel{margin-top:6px;padding:10px;border:1px dashed #b99a5f;border-radius:8px;background:#fbf3df}.fix-opts{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}.fix-opts label{display:inline-flex;align-items:center;gap:6px;font-weight:700;padding:6px 10px;border:1px solid #cfb07a;border-radius:8px;background:#fffaf0}
+html[data-device="tablet"] .lk-form{grid-template-columns:2fr 1fr auto;align-items:end}`;
+  document.head.appendChild(c);
+})();
+
+/* ---------- 答案修正（只存在這台裝置，會一起放進進度備份碼） ---------- */
+const origKeysText=q=>[q.answer,...(Array.isArray(q.alternative_answers)?q.alternative_answers:[])].filter(Array.isArray).map(a=>a.map(String).sort().join('、')).join('；或 ');
+function fixBox(q){
+  const id=idOf(q),fx=(progress.answerFixes||{})[id],open=fixOpenId===id;
+  let h='<div class="fix-box">';
+  if(Array.isArray(fx)&&fx.length)h+=`<div class="small">✅ 這題的標準答案已由你修正為：<b>${esc(fx.join('、'))}</b>（原答案：${esc(origKeysText(q))}）</div>`;
+  if(!open)return h+'<button type="button" class="fix-link" data-act="fixopen">⚠ 答案有誤？修正這題的答案</button></div>';
+  const cur=keySets(q)[0]||new Set();
+  return h+`<div class="fix-panel"><b>勾選這題「正確」的選項：</b><div class="fix-opts">${lettersOf(q).map(L=>`<label><input type="checkbox" class="fix-cb" value="${esc(L)}" ${cur.has(L)?'checked':''}> ${esc(L)}</label>`).join('')}</div><div class="small">修正只會存在這台裝置，已作答的分數會依新答案重新計算；想還原隨時可以按「還原原答案」。</div><div class="actions"><button type="button" class="button" data-act="fixsave">儲存修正</button><button type="button" class="button secondary" data-act="fixreset">還原原答案</button><button type="button" class="button secondary" data-act="fixclose">取消</button></div></div></div>`;
+}
+function reScore(q){
+  const id=idOf(q),a=progress.answers[id];if(!a)return;
+  const old=Number(a.score)||0,ns=evaluate(q,new Set((a.selected||[]).map(String)));a.score=ns;a.correct=ns===2;
+  const d=Number((ns-old).toFixed(1));if(d){ensureWallet();progress.pointsEarned=Number(Math.max(Number(progress.pointsSpent)||0,Number(progress.pointsEarned)+d).toFixed(1));}
+}
+function applyFix(q,letters){
+  const id=idOf(q);progress.answerFixes=progress.answerFixes||{};
+  if(letters)progress.answerFixes[id]=letters;else delete progress.answerFixes[id];
+  reScore(q);save();toast(letters?`已把這題的標準答案修正為：${letters.join('、')}。`:'已還原這題的原答案。');
+}
+function fixRerender(mode){if(mode==='lookup')renderLookup();else renderAll();}
+
+/* ---------- 題庫查詢 ---------- */
+const lkNorm=t=>String(t||'').toLowerCase().replace(/[\s\u3000\-_()（）【】\[\]「」『』、，,.。：:]/g,'');
+function lkBanks(){
+  const map=new Map();
+  questions.forEach((q,i)=>{const builtin=/^q-\d+$/.test(String(q._id||''));const name=builtin?BANK.exam:(q.source_exam||'匯入題庫');
+    if(!map.has(name))map.set(name,{name,alias:builtin?[BANK.exam,BANK.source_file,String(BANK.source_file||'').replace(/\.pdf$/i,'')]:[name],items:[]});
+    map.get(name).items.push(i);});
+  return [...map.values()];
+}
+function lkNumberOf(q,pos){const n=Number(q.number);return Number.isFinite(n)&&q.number!==null&&q.number!==''?n:pos+1;}
+function lkMatch(bank,t){
+  let best=0;bank.alias.forEach(a=>{const n=lkNorm(a);if(!n)return;if(n===t)best=Math.max(best,3);else if(n.includes(t)||t.includes(n))best=Math.max(best,2);else{let k=0;for(const ch of n){if(ch===t[k])k++;}if(k===t.length)best=Math.max(best,1);}});
+  return best;
+}
+function lkSetMsg(html,err){if(err){lkIndex=-1;renderLookup();}const m=document.getElementById('lkMsg');m.className='lk-msg'+(err?' err':'');m.innerHTML=html;}
+function lkShow(i,bankName,num){
+  lkIndex=i;lkTitle=`${bankName}｜第 ${num} 題`;LK.answers={};LK.selected={};renderLookup();lkSetMsg('');
+  const c=document.getElementById('lkResult');if(c&&c.scrollIntoView)c.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderLookup(){
+  const host=document.getElementById('lkResult');if(!host)return;
+  if(lkIndex<0||!questions[lkIndex]){host.innerHTML='';host.dataset.qi='-1';return;}
+  host.dataset.qi=lkIndex;host.dataset.mode='lookup';
+  host.innerHTML=`<div class="lk-head">📌 查詢結果：<b>${esc(lkTitle)}</b>（作答不計分）</div>`+quizHTML(lkIndex,'lookup');
+}
+function submitLookup(i){
+  const q=questions[i],id=idOf(q),sel=selectedSet(q);if(!sel.size||LK.answers[id])return;
+  const score=evaluate(q,sel);LK.answers[id]={selected:[...sel],score,correct:score===2};renderLookup();
+}
+/* 回傳 {ok:true} 或 {ok:false,msg}；bankText 可留空（只有一個題庫時自動選用；多個題庫時列出供選擇） */
+function lookupQuestion(bankText,num,fromChat){
+  const banks=lkBanks();const t=lkNorm(bankText);
+  if(!Number.isFinite(num)||num<1){lkSetMsg('請輸入正確的題號（正整數）。',true);return{ok:false,msg:'請輸入正確的題號。'};}
+  let cands;
+  if(!t){cands=banks.length===1?banks:banks.filter(b=>b.items.some((i,pos)=>lkNumberOf(questions[i],pos)===num));}
+  else{const sc=banks.map(b=>({b,s:lkMatch(b,t)})).filter(x=>x.s>0);const top=sc.reduce((m,x)=>Math.max(m,x.s),0);cands=sc.filter(x=>x.s===top).map(x=>x.b);}
+  if(!cands.length){const names=banks.map(b=>'「'+esc(b.name)+'」').join('、');const msg=t?`找不到名稱含「${bankText}」的題庫。目前有：${names}。`:`目前的題庫中沒有第 ${num} 題。`;lkSetMsg(msg,true);return{ok:false,msg:msg.replace(/<[^>]+>/g,'')};}
+  if(cands.length>1){
+    lkSetMsg('有多個題庫符合，請點選要查詢的題庫：'+cands.map((b,k)=>`<button type="button" class="button secondary lk-pick" data-bank="${k}">${esc(b.name)}（共 ${b.items.length} 題）</button>`).join(''),false);
+    lkSetMsg.cands=cands;lkSetMsg.num=num;return{ok:false,msg:'有多個題庫符合，已列在「題庫搜尋」區，請點選。'};
+  }
+  const b=cands[0],pos=b.items.findIndex((i,k)=>lkNumberOf(questions[i],k)===num);
+  if(pos<0){const nums=b.items.map((i,k)=>lkNumberOf(questions[i],k));const msg=`「${b.name}」沒有第 ${num} 題（題號範圍：${Math.min(...nums)}～${Math.max(...nums)}）。`;lkSetMsg(esc(msg),true);return{ok:false,msg};}
+  lkShow(b.items[pos],b.name,num);return{ok:true,bank:b.name,num};
+}
+(function buildLookupUI(){
+  const page=document.getElementById('ai-page');if(!page)return;
+  const sec=document.createElement('section');sec.className='card';sec.id='lookupCard';
+  sec.innerHTML=`<h1>題庫搜尋</h1><p class="small">輸入題庫名稱與題號，就會顯示指定的題目；也可以直接在下方小幫手輸入「2026 生奧複選 A 卷 第 13 題」。這裡的作答<b>不計分</b>，也不會留下紀錄。</p>
+<form id="lkForm" class="lk-form" autocomplete="off"><div><label for="lkBank">題庫名稱</label><input id="lkBank" list="lkBanks" placeholder="例如：2026 生奧複選 A 卷（只有一個題庫可留空）"><datalist id="lkBanks"></datalist></div><div><label for="lkNum">題號</label><input id="lkNum" type="number" min="1" inputmode="numeric" placeholder="例如：13"></div><button class="button" type="submit">查詢題目</button></form>
+<div id="lkMsg" class="lk-msg" aria-live="polite"></div><div id="lkResult" class="quiz-host" data-mode="lookup" data-qi="-1"></div>`;
+  page.insertBefore(sec,page.firstChild);
+  const fillList=()=>{document.getElementById('lkBanks').innerHTML=lkBanks().map(b=>`<option value="${esc(b.name)}">`).join('');};
+  fillList();document.getElementById('lkBank').addEventListener('focus',fillList);
+  document.getElementById('lkForm').addEventListener('submit',e=>{e.preventDefault();lookupQuestion(document.getElementById('lkBank').value,parseInt(document.getElementById('lkNum').value,10));});
+  document.getElementById('lkMsg').addEventListener('click',e=>{const b=e.target.closest('.lk-pick');if(!b||!lkSetMsg.cands)return;const bank=lkSetMsg.cands[Number(b.dataset.bank)],num=lkSetMsg.num,pos=bank.items.findIndex((i,k)=>lkNumberOf(questions[i],k)===num);
+    if(pos<0){lkSetMsg(esc(`「${bank.name}」沒有第 ${num} 題。`),true);return;}lkShow(bank.items[pos],bank.name,num);});
+  /* 小幫手對話：句子中同時有「題號」與題庫名稱（或只有題號）時，直接查題目 */
+  const form=document.getElementById('aiForm'),prev=form.onsubmit;
+  form.onsubmit=e=>{
+    const input=document.getElementById('aiInput'),text=input.value.trim();
+    const m=text.match(/第\s*(\d{1,3})\s*題|題號\s*[:：]?\s*(\d{1,3})|(\d{1,3})\s*號題/);
+    if(!m)return prev(e);
+    e.preventDefault();
+    const num=parseInt(m[1]||m[2]||m[3],10),bankText=text.replace(m[0],' ').replace(/請|幫我|我要|我想|想要|查詢|搜尋|搜索|尋找|找|看|給我|顯示|出示|的|題庫|試題|考題|題目|是/g,' ').trim();
+    const log=document.getElementById('chatLog'),u=document.createElement('div');u.className='chat-msg user';u.textContent=text;
+    const r=lookupQuestion(bankText,num,true),h=document.createElement('div');h.className='chat-msg helper';
+    h.textContent=r.ok?`已找到「${r.bank}」第 ${r.num} 題，顯示在上方「題庫搜尋」區（作答不計分）。`:r.msg;
+    log.append(u,h);log.scrollTop=log.scrollHeight;input.value='';
+  };
+})();
+
+/* ---------- 進度備份碼 ---------- */
+const bkHash=str=>{let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return (h>>>0).toString(36);};
+function bkMake(){const payload=JSON.stringify({app:'bio-quiz',v:1,time:new Date().toISOString(),progress});return 'BIOQ1:'+bkHash(payload)+':'+toBase64Utf8(payload);}
+function bkRead(text){
+  const t=String(text||'').replace(/\s+/g,'');if(!t)throw new Error('請先貼上進度備份碼，或選擇備份檔。');
+  const m=t.match(/^BIOQ1:([0-9a-z]+):([A-Za-z0-9+/=]+)$/);if(!m)throw new Error('這不是進度備份碼：應以「BIOQ1:」開頭，後面是英數字元。請確認有完整複製。');
+  let raw;try{const bin=atob(m[2]);raw=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bin,c=>c.charCodeAt(0)));}catch(e){throw new Error('備份碼解碼失敗，可能複製不完整。');}
+  if(bkHash(raw)!==m[1])throw new Error('檢查碼不符：備份碼不完整或被修改過，已停止還原。');
+  let obj;try{obj=JSON.parse(raw);}catch(e){throw new Error('備份碼內容損毀。');}
+  if(!obj||obj.app!=='bio-quiz'||!obj.progress||typeof obj.progress!=='object')throw new Error('這份備份碼不屬於生奧練習室。');
+  return obj;
+}
+function bkSummary(pr){const ans=Object.keys(pr.answers||{}).length,earned=Number(pr.pointsEarned)||0,spent=Number(pr.pointsSpent)||0,bd=Array.isArray(pr.buddies)?pr.buddies.length:0,cq=Array.isArray(pr.customQuestions)?pr.customQuestions.length:0;return `已作答 ${ans} 題、剩餘分數 ${fmt(Math.max(0,earned-spent))}、夥伴 ${bd} 位、匯入題目 ${cq} 題`;}
+(function buildBackupUI(){
+  const page=document.getElementById('import-page');if(!page)return;
+  const sec=document.createElement('section');sec.className='card';sec.id='backupCard';
+  sec.innerHTML=`<h2>進度備份與還原（換手機／平板用）</h2><p class="small">把作答紀錄、得分、剩餘分數、夥伴與演化位置、匯入的自訂題庫、版面與動畫設定打包成一段文字。換裝置時在新裝置貼上就能接續，不需要帳號，也不會上傳到任何地方。</p>
+<div class="actions"><button class="button" type="button" id="bkCopy">複製進度備份碼</button><button class="button secondary" type="button" id="bkDownload">下載備份檔（.txt）</button></div>
+<label for="bkText" style="margin-top:12px">還原：貼上進度備份碼</label><textarea id="bkText" placeholder="BIOQ1:…"></textarea>
+<label for="bkFile" style="margin-top:8px">或選擇備份檔（.txt）</label><input id="bkFile" type="file" accept=".txt,text/plain">
+<div class="actions"><button class="button" type="button" id="bkRestore">還原進度</button></div><div id="bkMsg" class="lk-msg" aria-live="polite"></div>`;
+  page.appendChild(sec);
+  const msg=(t,err)=>{const m=document.getElementById('bkMsg');m.className='lk-msg'+(err?' err':'');m.textContent=t;};
+  document.getElementById('bkCopy').onclick=()=>{const code=bkMake(),box=document.getElementById('bkText');box.value=code;box.select();
+    const ok=()=>msg('已複製進度備份碼（也已放入下方文字框）。目前進度：'+bkSummary(progress)+'。');
+    const fail=()=>{try{document.execCommand('copy')?ok():msg('已放入下方文字框，請長按全選後手動複製。');}catch(e){msg('已放入下方文字框，請長按全選後手動複製。');}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(ok,fail);else fail();};
+  document.getElementById('bkDownload').onclick=()=>{const d=new Date(),ds=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;downloadText(`生奧練習室_進度備份_${ds}.txt`,bkMake(),'text/plain;charset=utf-8');msg('已下載備份檔。目前進度：'+bkSummary(progress)+'。');};
+  document.getElementById('bkFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{document.getElementById('bkText').value=String(r.result||'').trim();msg('已讀入備份檔，請按「還原進度」。');};r.onerror=()=>msg('讀取檔案失敗。',true);r.readAsText(f,'utf-8');};
+  document.getElementById('bkRestore').onclick=()=>{
+    let obj;try{obj=bkRead(document.getElementById('bkText').value);}catch(e){msg(e.message,true);return;}
+    const when=obj.time?new Date(obj.time).toLocaleString('zh-TW'):'未知時間';
+    if(!confirm(`即將還原備份（${when}）：\n${bkSummary(obj.progress)}。\n\n這會「覆蓋」這台裝置目前的進度（${bkSummary(progress)}）。確定要還原嗎？`))return;
+    try{localStorage.setItem(STORE_KEY,JSON.stringify(obj.progress));}catch(e){msg('儲存失敗：瀏覽器儲存空間不足或被禁止。',true);return;}
+    msg('還原完成，正在重新載入…');setTimeout(()=>location.reload(),500);
+  };
+})();
+
+
+/* ---------- 題庫列表（匯入題庫頁）：點開題庫看所有題目 ---------- */
+const bankOpen=new Set();
+(function(){const c=document.createElement('style');c.textContent=`.bank-item{border:1px solid #cfb07a;border-radius:10px;background:#fffaf0;margin:8px 0;padding:6px 10px}.bank-item summary{cursor:pointer;padding:6px 0;font-family:var(--serif);line-height:1.5}
+.bank-qs{display:grid;gap:4px;margin:6px 0 8px}.bank-q{display:flex;gap:8px;align-items:baseline;text-align:left;width:100%;padding:7px 8px;border:1px solid #e0cba0;border-radius:8px;background:#fff;color:#2b1d10;font:inherit;cursor:pointer}.bank-q:hover{background:#f6e7bd}
+.bq-n{flex:0 0 auto;font-weight:800;color:#6b4220;min-width:3.6em}.bq-t{flex:1;font-size:13.5px;line-height:1.45}.bq-s{flex:0 0 auto;font-weight:800}.bq-ok{color:#2f6b4a}.bq-mid{color:#8a6a14}.bq-no{color:#8c2f2f}
+.bank-del{margin-top:4px}`;document.head.appendChild(c);})();
+function bankRows(b){
+  return b.items.map((i,pos)=>{const q=questions[i],n=lkNumberOf(q,pos),a=progress.answers[idOf(q)];
+    const st=a?(Number(a.score)>=2?'<span class="bq-s bq-ok">✓</span>':Number(a.score)>0?'<span class="bq-s bq-mid">△</span>':'<span class="bq-s bq-no">✗</span>'):'';
+    const stem=String(q.stem||q.question||'').replace(/\s+/g,' ');
+    return `<button type="button" class="bank-q" data-i="${i}" data-n="${n}"><span class="bq-n">第 ${n} 題</span><span class="bq-t">${esc(stem.length>46?stem.slice(0,46)+'…':stem)}</span>${st}</button>`;}).join('');
+}
+function renderBankList(){
+  const host=document.getElementById('bankList');if(!host)return;
+  const banks=lkBanks();
+  host.innerHTML=banks.map(b=>{const builtin=b.items.length&&/^q-\d+$/.test(String(questions[b.items[0]]._id||'')),open=bankOpen.has(b.name);
+    return `<details class="bank-item" data-name="${esc(b.name)}" ${open?'open':''}><summary><b>${esc(b.name)}</b>　共 ${b.items.length} 題（${builtin?'內建':'匯入'}）</summary>${open?`<div class="bank-qs">${bankRows(b)}</div>`:''}${builtin?'':`<button type="button" class="button secondary bank-del" data-name="${esc(b.name)}">刪除這個匯入題庫</button>`}</details>`;}).join('');
+}
+function deleteBank(name){
+  const ids=new Set(questions.filter(q=>!/^q-\d+$/.test(String(q._id||''))&&(q.source_exam||'匯入題庫')===name).map(idOf));
+  if(!ids.size)return;
+  progress.customQuestions=(progress.customQuestions||[]).filter(q=>!ids.has(idOf(q)));
+  questions=questions.filter(q=>!ids.has(idOf(q)));
+  ids.forEach(id=>{delete progress.answers[id];delete progress.selected[id];if(progress.answerFixes)delete progress.answerFixes[id];});
+  const used=new Set(questions.map(q=>q.passage_id).filter(Boolean)),core=new Set(BANK.passages.map(p=>p.id));
+  progress.customPassages=(progress.customPassages||[]).filter(p=>used.has(p.id));passages=passages.filter(p=>core.has(p.id)||used.has(p.id));
+  bankOpen.delete(name);retakeId=null;retakeFresh=false;lkIndex=-1;current=pickRandom();progress.currentQuestion=current;
+  save();renderAll();renderLookup();toast(`已刪除匯入題庫「${name}」（${ids.size} 題）。`);
+}
+(function buildBankListUI(){
+  const page=document.getElementById('import-page');if(!page)return;
+  const sec=document.createElement('section');sec.className='card';sec.id='bankListCard';
+  sec.innerHTML='<h2>題庫列表</h2><p class="small">點開題庫可以看到裡面所有的題目（✓ 滿分、△ 部分得分、✗ 未得分）。點題目會到「小幫手」的題庫搜尋顯示該題，作答不計分。</p><div id="bankList"></div>';
+  const ref=document.getElementById('backupCard');page.insertBefore(sec,ref||null);
+  const host=document.getElementById('bankList');
+  host.addEventListener('toggle',e=>{const d=e.target;if(!d.classList||!d.classList.contains('bank-item'))return;const name=d.dataset.name;if(d.open)bankOpen.add(name);else bankOpen.delete(name);
+    const old=d.querySelector('.bank-qs');if(old)old.remove();if(d.open){const b=lkBanks().find(x=>x.name===name);if(b)d.querySelector('summary').insertAdjacentHTML('afterend',`<div class="bank-qs">${bankRows(b)}</div>`);}},true);
+  host.addEventListener('click',e=>{
+    const del=e.target.closest('.bank-del');if(del){const name=del.dataset.name;if(confirm(`確定要刪除匯入題庫「${name}」嗎？\n這個題庫的題目、作答紀錄與答案修正都會一併刪除，已獲得的分數不會扣回。`))deleteBank(name);return;}
+    const q=e.target.closest('.bank-q');if(!q)return;const i=Number(q.dataset.i),n=Number(q.dataset.n),qq=questions[i];if(!qq)return;
+    const name=/^q-\d+$/.test(String(qq._id||''))?BANK.exam:(qq.source_exam||'匯入題庫');
+    activatePage('ai-page');lkShow(i,name,n);
+  });
+  renderBankList();
+})();
+
+
+/* ---------- 練習範圍：可複選題庫 ---------- */
+function bankNameOfQ(q){return /^q-\d+$/.test(String(q._id||''))?BANK.exam:(q.source_exam||'匯入題庫');}
+function rangeNames(){const names=new Set(questions.map(bankNameOfQ)),sel=Array.isArray(progress.practiceBanks)?progress.practiceBanks:[];return sel.filter(n=>names.has(n));}
+function rangeIdx(){const idx=questions.map((q,i)=>i),act=rangeNames();if(!act.length)return idx;const S=new Set(act);return idx.filter(i=>S.has(bankNameOfQ(questions[i])));}
+(function(){const c=document.createElement('style');c.textContent=`#rangeCard summary{cursor:pointer;font-weight:800;font-family:var(--serif);line-height:1.6}.range-opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid #cfb07a;border-radius:8px;background:#fffaf0;margin:6px 0;cursor:pointer}.range-opt input{margin-top:4px;width:18px;height:18px}#rangeCard .actions{margin-top:8px}`;document.head.appendChild(c);})();
+function renderRange(){
+  const host=document.getElementById('rangeList'),sum=document.getElementById('rangeSum');if(!host||!sum)return;
+  const act=new Set(rangeNames()),cnt=new Map();questions.forEach(q=>{const n=bankNameOfQ(q);cnt.set(n,(cnt.get(n)||0)+1);});
+  host.innerHTML=[...cnt].map(([n,c])=>`<label class="range-opt"><input type="checkbox" value="${esc(n)}" ${act.has(n)?'checked':''}><span><b>${esc(n)}</b><br><span class="small">共 ${c} 題</span></span></label>`).join('');
+  sum.textContent='🎯 練習範圍：'+(act.size?[...act].join('、')+`（共 ${rangeIdx().length} 題）`:`全部題庫（共 ${questions.length} 題）`)+'　▾ 點此選擇題庫';
+}
+function setRange(names){
+  progress.practiceBanks=names;save();
+  if(!rangeIdx().includes(current)){current=pickRandom();progress.currentQuestion=current;save();}
+  renderAll();toast(names.length?`練習範圍：${names.join('、')}（${rangeIdx().length} 題）`:'練習範圍：全部題庫。');
+}
+(function buildRangeUI(){
+  const page=document.getElementById('practice-page');if(!page)return;
+  const sec=document.createElement('section');sec.className='card';sec.id='rangeCard';
+  sec.innerHTML='<details id="rangeBox"><summary id="rangeSum"></summary><p class="small">勾選要練習的題庫（可複選）；全部不勾就是練習全部題庫。切換後會從範圍內重新隨機出題；錯題練習不受影響。</p><div id="rangeList"></div><div class="actions"><button type="button" class="button secondary" id="rangeAll">全選</button><button type="button" class="button secondary" id="rangeNone">清除（練習全部）</button></div></details>';
+  page.insertBefore(sec,page.firstChild);
+  document.getElementById('rangeList').addEventListener('change',()=>{setRange([...document.querySelectorAll('#rangeList input:checked')].map(x=>x.value));});
+  document.getElementById('rangeAll').onclick=()=>setRange([...new Set(questions.map(bankNameOfQ))]);
+  document.getElementById('rangeNone').onclick=()=>setRange([]);
+  renderRange();
 })();
